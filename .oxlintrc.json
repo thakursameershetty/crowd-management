@@ -1,0 +1,79 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc"],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+  },
+  "overrides": [
+    {
+      "files": ["src/**"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "patterns": [
+            { "group": ["@/modules/*/**"], "message": "Import another module only through its public API: '@/modules/<name>'." },
+            { "group": ["../../**"], "message": "Relative imports stay inside one module or shared folder; use the '@/' alias to reach another area." }
+          ]
+        }]
+      }
+    },
+    {
+      "files": ["src/contracts/**"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "patterns": [{ "group": ["@/**", "react", "react-*"], "message": "contracts/ holds types only and imports nothing." }]
+        }]
+      }
+    },
+    {
+      "files": ["src/shared/**"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "patterns": [
+            { "group": ["@/modules/**", "@/core/**", "@/app/**"], "message": "shared/ is domain-free: it may import only shared/ and contracts/." },
+            { "group": ["../../**"], "message": "Use the '@/' alias to reach another shared folder." }
+          ]
+        }]
+      }
+    },
+    {
+      "files": ["src/core/**"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "patterns": [
+            { "group": ["@/modules/**", "@/app/**"], "message": "core/ is infrastructure: it may import only core/, shared/ and contracts/." },
+            { "group": ["../../**"], "message": "Use the '@/' alias to reach another core folder." }
+          ]
+        }]
+      }
+    },
+    {
+      "files": ["src/modules/**"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "paths": [
+            { "name": "@/core/api", "importNames": ["backend"], "message": "Only a module's services/ files call the backend. Add the endpoint to services/<module>-api.ts." }
+          ],
+          "patterns": [
+            { "group": ["@/modules/*/**"], "message": "Import another module only through its public API: '@/modules/<name>'." },
+            { "group": ["@/app/**"], "message": "Modules never import the app shell." },
+            { "group": ["@/core/api/**"], "message": "Import the API layer from '@/core/api'." },
+            { "group": ["../../**"], "message": "Relative imports stay inside the module; use '@/modules/<name>' for another module." }
+          ]
+        }]
+      }
+    },
+    {
+      "files": ["src/modules/*/services/**"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "patterns": [
+            { "group": ["@/modules/**"], "message": "Services talk to the backend only, not to other modules." },
+            { "group": ["@/app/**"], "message": "Modules never import the app shell." },
+            { "group": ["@/core/api/**"], "message": "Import the API layer from '@/core/api'." }
+          ]
+        }]
+      }
+    }
+  ]
+}

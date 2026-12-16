@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a63f0"/><stop offset="1" stop-color="#2741d6"/></linearGradient>
+    <mask id="gap">
+      <rect width="32" height="32" fill="#fff"/>
+      <g fill="#000" stroke="#000" stroke-width="3.2">
+        <circle cx="16" cy="12.6" r="3.6"/>
+        <path d="M8.6 26.4v-2.6a7.4 7.4 0 0 1 14.8 0v2.6z"/>
+      </g>
+    </mask>
+  </defs>
+  <rect width="32" height="32" rx="8" fill="url(#g)"/>
+  <g fill="#fff">
+    <g opacity="0.6" mask="url(#gap)">
+      <circle cx="9" cy="11.4" r="2.7"/>
+      <path d="M3.8 24.6v-2.3a5.2 5.2 0 0 1 10.4 0v2.3a1.2 1.2 0 0 1-1.2 1.2H5a1.2 1.2 0 0 1-1.2-1.2z"/>
+      <circle cx="23" cy="11.4" r="2.7"/>
+      <path d="M17.8 24.6v-2.3a5.2 5.2 0 0 1 10.4 0v2.3a1.2 1.2 0 0 1-1.2 1.2H19a1.2 1.2 0 0 1-1.2-1.2z"/>
+    </g>
+    <circle cx="16" cy="12.6" r="3.6"/>
+    <path d="M8.6 25.2v-1.4a7.4 7.4 0 0 1 14.8 0v1.4a1.4 1.4 0 0 1-1.4 1.4H10a1.4 1.4 0 0 1-1.4-1.4z"/>
+  </g>
+</svg>
