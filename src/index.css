@@ -2070,6 +2070,11 @@ html[data-resuming] *::after {
 .vt__bar[data-label='after'] .vt__label { position: absolute; left: calc(100% + 8px); }
 .vt__bar[data-label='before'] .vt__label { position: absolute; right: calc(100% + 8px); }
 .vt__bar-skel { position: absolute; top: 50%; transform: translateY(-50%); }
+/* skeleton: the name and the visits line under it */
+.vt__skel-text { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.vt--skel .vt__tick { line-height: 0; }
+/* the page skeleton's card: the timeline runs to its edges like the real one */
+.skel-card--timeline { padding-bottom: 0; gap: 18px; overflow: hidden; }
 
 .vt__legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 14px 20px 2px; font-size: 12px; color: var(--muted); }
 .vt__legend span { display: inline-flex; align-items: center; gap: 6px; }

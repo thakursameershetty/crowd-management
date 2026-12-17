@@ -3,7 +3,7 @@ import type { EntryRecord } from '@/contracts';
 import { formatDuration, zoneShortName } from '@/shared/lib/format';
 import { formatClockIn } from '@/shared/hooks/useNow';
 import { useElementSize } from '@/shared/charts/useElementWidth';
-import { Skeleton } from '@/shared/ui/StateViews';
+import { TimelineSkeleton } from '@/shared/ui/PageSkeleton';
 import { VisitDetails } from './VisitDetails';
 
 /* ══ Visit timeline ═════════════════════════════════════════════════
@@ -124,33 +124,7 @@ export function VisitTimeline({ people, siteId, siteName, tz, openEnd, showNow, 
     return `${wd} ${d}`;
   };
 
-  if (loading && !people.length) {
-    return (
-      <div className="vt" aria-busy>
-        <div className="vt__head" aria-hidden>
-          <span className="vt__name-col">Visitor</span>
-          <div className="vt__track" />
-        </div>
-        <div className="vt__body">
-          {Array.from({ length: 8 }, (_, i) => (
-            <div key={i} className="vt__row">
-              <div className="vt__name-col vt__who">
-                <Skeleton height={28} width={28} radius={99} />
-                <Skeleton height={12} width="60%" />
-              </div>
-              <div className="vt__track">
-                {[0, 1, 2].map((k) => (
-                  <span key={k} className="vt__bar-skel" style={{ left: `${8 + k * 28 + ((i * 7) % 12)}%`, width: `${6 + ((i + k * 3) % 4) * 3}%` }}>
-                    <Skeleton height={22} radius={8} />
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (loading && !people.length) return <TimelineSkeleton />;
   if (!axis) return null;
 
   const nowPct = showNow ? pct(openEnd) : null;

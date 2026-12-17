@@ -76,7 +76,64 @@ export function DashboardSkeleton() {
   );
 }
 
+/* Where the placeholder visits sit on each row (percent of the day): a mix of
+   short and long visits, some still open at the right, so it reads as a day. */
+const TL_BARS: [number, number][][] = [
+  [[62, 30]], [[8, 14], [48, 10]], [[70, 22]], [[22, 26]], [[4, 9], [36, 12], [80, 12]],
+  [[55, 18]], [[14, 20], [66, 9]], [[40, 34]], [[28, 11], [74, 18]], [[86, 6]],
+];
+const TL_TICKS = [0, 20, 40, 60, 80, 100];
+
+/** The visitor log's Timeline view in outline: the time axis, its hour lines, and
+    rows of a person (avatar, name, visits) with their visits as bars. */
+export function TimelineSkeleton({ rows = 10 }: { rows?: number }) {
+  return (
+    <div className="vt vt--skel" aria-busy aria-label="Loading the timeline…" role="status">
+      <div className="vt__head" aria-hidden>
+        <span className="vt__name-col">Visitor</span>
+        <div className="vt__track">
+          {TL_TICKS.map((p, i) => (
+            <span key={p} className="vt__tick" style={{ left: `${p}%` }} data-edge={i === 0 ? 'start' : i === TL_TICKS.length - 1 ? 'end' : undefined}>
+              <Skeleton height={10} width={34} />
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="vt__body" aria-hidden>
+        <div className="vt__grid">
+          {TL_TICKS.map((p) => (
+            <i key={p} style={{ left: `${p}%` }} />
+          ))}
+        </div>
+        <ul className="vt__rows">
+          {Array.from({ length: rows }, (_, i) => (
+            <li key={i} className="vt__row" style={{ ['--r' as string]: Math.min(i, 12) }}>
+              <div className="vt__name-col vt__who">
+                <Skeleton height={28} width={28} radius={99} />
+                <span className="vt__skel-text">
+                  <Skeleton height={12} width={`${58 + ((i * 17) % 30)}%`} />
+                  <Skeleton height={10} width={`${36 + ((i * 11) % 18)}%`} />
+                </span>
+              </div>
+              <div className="vt__track">
+                {TL_BARS[i % TL_BARS.length].map(([left, width]) => (
+                  <span key={left} className="vt__bar-skel" style={{ left: `${left}%`, width: `${width}%` }}>
+                    <Skeleton height={22} radius={6} />
+                  </span>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+const timelineInUrl = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('view') === 'timeline';
+
 export function EntriesSkeleton() {
+  const timeline = timelineInUrl();
   return (
     <SkeletonBlock label="Loading the visitor log…" className="skel-page">
       <div className="skel-entries__summary">
@@ -87,6 +144,11 @@ export function EntriesSkeleton() {
           </SkelCard>
         ))}
       </div>
+      {timeline ? (
+        <SkelCard className="skel-card--timeline">
+          <TimelineSkeleton rows={8} />
+        </SkelCard>
+      ) : (
       <SkelCard>
         {Array.from({ length: 8 }, (_, i) => (
           <div key={i} className="skel-entries__row">
@@ -100,6 +162,7 @@ export function EntriesSkeleton() {
           </div>
         ))}
       </SkelCard>
+      )}
     </SkeletonBlock>
   );
 }
