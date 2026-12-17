@@ -209,21 +209,59 @@ export function PopularTimesCard({ site, date, isToday, buckets, loading, error,
       : { value: null, unit: '', note: `No past ${WEEKDAY_NAMES[tab]}s recorded yet` };
   }
 
-  /* ── the tooltip for the hour being pointed at ── */
-  const tip = hover != null ? bars[hover] : null;
-  const tipText = tip
-    ? tip.kind === 'actual' || tip.kind === 'live'
-      ? `${formatNumber(tip.value)} inside${hasHistory ? ` · usual ${formatNumber(tip.usual)}` : ''}`
-      : hasHistory
-        ? `usually ${formatNumber(tip.usual)} inside`
-        : 'no data yet'
-    : '';
   const onBarsKey = (e: KeyboardEvent) => {
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!d) return;
     e.preventDefault();
     setHover((h) => Math.min(to, Math.max(from, (h ?? (liveBar ? currentIndex : from)) + d)));
   };
+
+  /* ── one hour in full: the one picked, else now (today) or the day's peak ──
+     Always on screen, so pointing at the chart only changes what it says
+     (the card never jumps); the ✕ returns to the default hour. */
+  // the busiest hour, as the chart marks it and the panel ranks it (what is shown for each hour)
+  const shownValueOf = (b: Bar) => (b.kind === 'actual' || b.kind === 'live' ? b.value : b.usual);
+  const shownValues = bars.map(shownValueOf);
+  const topValue = Math.max(0, ...shownValues);
+  const topIndex = topValue > 0 ? shownValues.indexOf(topValue) : null;
+  const defaultIndex = liveBar ? bars.indexOf(liveBar) : dayPeak ? bars.indexOf(dayPeak) : usualPeak && usualPeak.usual > 0 ? bars.indexOf(usualPeak) : null;
+  const focusIndex = hover ?? defaultIndex;
+  const hourDetail: HourDetail | null =
+    focusIndex == null
+      ? null
+      : (() => {
+          const b = bars[focusIndex];
+          const measured = b.kind === 'actual' || b.kind === 'live';
+          const v = shownValues[focusIndex];
+          const peakV = topValue;
+          const peakI = topIndex ?? -1;
+          const rank = v > 0 ? shownValues.filter((x) => x > v).length + 1 : null;
+          const scope = !isSameDay ? `on a usual ${WEEKDAY_NAMES[tab]}` : isToday ? 'today' : 'that day';
+          const compared = measured && hasHistory && b.usual > 0;
+          return {
+            // thin spaces around the dash: reads as a range, takes less room
+            range: `${b.hour}\u2009–\u2009${HOURS[(focusIndex + 1) % 24]}`,
+            tag:
+              b.kind === 'live' ? 'Now' : b.kind === 'actual' ? (isToday ? 'Earlier today' : 'That day') : b.kind === 'forecast' ? 'Expected' : `Usual ${WEEKDAY_NAMES[tab]}`,
+            kind: b.kind,
+            value: measured || hasHistory ? v : null,
+            unit: b.kind === 'live' ? (live != null ? 'inside now' : 'inside this hour so far') : b.kind === 'actual' ? 'inside on average' : 'usually inside',
+            badge: compared ? verdict(b.value, b.usual) : undefined,
+            delta: compared ? Math.round(((b.value - b.usual) / b.usual) * 100) : null,
+            top: focusIndex === topIndex,
+            note: rank
+              ? `${compared ? `Usually ${formatNumber(Math.round(b.usual))} · ` : ''}${rank === 1 ? 'Busiest' : `${ordinal(rank)} busiest`} hour ${scope}${peakI !== focusIndex && peakV > 0 ? ` · ${Math.round((v / peakV) * 100)}% of the ${bars[peakI].hour} peak` : ''}`
+              : measured
+                ? `Nobody inside this hour ${scope}`
+                : hasHistory
+                  ? 'Usually empty at this hour'
+                  : 'No data for this hour yet',
+            picked: hover != null,
+          };
+        })();
+  // beside the dial: a narrow stack; over the bars: a fixed-height strip in place of the headline
+  const hourStack = hourDetail && <HourPanel d={hourDetail} layout="stack" onClear={() => setHover(null)} />;
+  const hourStrip = hourDetail && <HourPanel d={hourDetail} layout="strip" onClear={() => setHover(null)} />;
 
   /* ── the clock's hub and hand ── */
   const nowAt = isToday && isSameDay && liveBar ? currentIndex + mm / 60 : null;
@@ -246,7 +284,8 @@ export function PopularTimesCard({ site, date, isToday, buckets, loading, error,
       ? [
           { key: 'past', label: 'Earlier today' },
           { key: 'now', label: 'Now' },
-          ...(hasHistory ? ([{ key: 'ahead', label: 'Usual ahead' }, { key: 'outline', label: 'Usual day' }] as const) : []),
+          ...(hasHistory ? ([{ key: 'ahead', label: 'Expected' }, { key: 'outline', label: 'Usual day' }] as const) : []),
+          ...(topIndex != null ? ([{ key: 'peak', label: 'Busiest' }] as const) : []),
         ]
       : [{ key: 'hours', label: 'Hours' }, { key: 'peak', label: 'Peak' }, ...(hasHistory ? ([{ key: 'outline', label: 'Usual day' }] as const) : [])]
     : hasHistory
@@ -349,6 +388,7 @@ export function PopularTimesCard({ site, date, isToday, buckets, loading, error,
               showUsual={hasHistory && isSameDay}
               nowAt={nowAt}
               peakIndex={peakIndex}
+              topIndex={topIndex}
               hover={hover}
               onHover={setHover}
               hub={hub}
@@ -365,29 +405,35 @@ export function PopularTimesCard({ site, date, isToday, buckets, loading, error,
                 ))}
               </ul>
             )}
-            <div className="pt__summary" aria-live="polite">
-              {head.badge && <span className={`pt__badge pt__badge--${head.badge.tone}`}>{head.badge.text}</span>}
-              <p className="pt__note">{head.note}</p>
-            </div>
+            {hourStack ?? (
+              <div className="pt__summary" aria-live="polite">
+                {head.badge && <span className={`pt__badge pt__badge--${head.badge.tone}`}>{head.badge.text}</span>}
+                <p className="pt__note">{head.note}</p>
+              </div>
+            )}
           </div>
         ) : (
         <>
-        <div className="pt__head" aria-live="polite">
-          <p className="pt__big">
-            {head.value != null ? (
-              <>
-                <strong>
-                  <RollingNumber value={Math.round(head.value)} />
-                </strong>
-                <span>{head.unit}</span>
-              </>
-            ) : (
-              <span className="pt__none">No data</span>
-            )}
-          </p>
-          {head.badge && <span className={`pt__badge pt__badge--${head.badge.tone}`}>{head.badge.text}</span>}
-        </div>
-        <p className="pt__note">{head.note}</p>
+        {hourStrip ?? (
+          <>
+          <div className="pt__head" aria-live="polite">
+            <p className="pt__big">
+              {head.value != null ? (
+                <>
+                  <strong>
+                    <RollingNumber value={Math.round(head.value)} />
+                  </strong>
+                  <span>{head.unit}</span>
+                </>
+              ) : (
+                <span className="pt__none">No data</span>
+              )}
+            </p>
+            {head.badge && <span className={`pt__badge pt__badge--${head.badge.tone}`}>{head.badge.text}</span>}
+          </div>
+          <p className="pt__note">{head.note}</p>
+          </>
+        )}
 
         <div className="pt__chart">
           <div
@@ -417,23 +463,14 @@ export function PopularTimesCard({ site, date, isToday, buckets, loading, error,
               return (
                 <span
                   key={b.hour}
-                  className={`pt__bar pt__bar--${b.kind} ${hover === i ? 'is-hover' : ''} ${b.value <= 0 && !(b.kind === 'live' && b.usual > 0) ? 'is-empty' : ''}`} style={{ ['--i' as string]: k }}>
+                  className={`pt__bar pt__bar--${b.kind} ${hover === i ? 'is-hover' : ''} ${topIndex === i ? 'is-top' : ''} ${b.value <= 0 && !(b.kind === 'live' && b.usual > 0) ? 'is-empty' : ''}`} style={{ ['--i' as string]: k }}>
                   {b.kind === 'live' && <i className="pt__ghost" style={{ height: seen ? pct(b.usual) : 0 }} />}
+                  {topIndex === i && <span className="pt__peak-tag" style={{ bottom: seen ? pct(Math.max(b.value, b.usual)) : 0 }}>Peak</span>}
                   <i className="pt__fill" style={{ height: seen ? pct(b.value) : 0 }} />
                 </span>
               );
             })}
-            {tip && (
-              <span
-                className="pt__tip"
-                // near either end the tooltip hangs inward, so it never leaves the card
-                data-edge={hover! - from <= 1 ? 'start' : to - hover! <= 1 ? 'end' : undefined}
-                style={{ left: `${((hover! - from + 0.5) / shownBars.length) * 100}%` }}
-                aria-hidden
-              >
-                <b>{tip.hour}</b> {tipText}
-              </span>
-            )}
+            {/* the hour pointed at is shown in full in the panel above, so no floating tip here */}
           </div>
           <div className="pt__axis" style={{ gridTemplateColumns: `repeat(${shownBars.length}, 1fr)` }} aria-hidden>
             {shownBars.map((b, k) => (
@@ -445,6 +482,77 @@ export function PopularTimesCard({ site, date, isToday, buckets, loading, error,
         )}
       </CardState>
     </Card>
+  );
+}
+
+interface HourDetail {
+  range: string;
+  tag: string;
+  kind: Kind;
+  value: number | null;
+  unit: string;
+  badge?: { text: string; tone: Tone };
+  delta: number | null;
+  /** This is the day's busiest hour. */
+  top: boolean;
+  note: string;
+  /** An hour the user picked (else the default: now, or the day's peak). */
+  picked: boolean;
+}
+
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+const SHORT_VERDICT: Record<Tone, string> = { busy: 'Busier', quiet: 'Quieter', even: 'As usual', muted: 'No history' };
+
+/**
+ * One hour in full. Two shapes, both built so nothing breaks mid-word and the
+ * card never grows: a narrow stack beside the clock (each piece on its own
+ * line), and a fixed-height strip over the bars (in place of the headline).
+ */
+function HourPanel({ d, layout, onClear }: { d: HourDetail; layout: 'stack' | 'strip'; onClear: () => void }) {
+  const tag = <span className="pt__hour-tag">{d.tag}</span>;
+  const top = d.top && <span className="pt__hour-top">Busiest</span>;
+  const badge = d.badge && (
+    <span className={`pt__badge pt__badge--${d.badge.tone}`}>
+      {SHORT_VERDICT[d.badge.tone]}
+      {d.delta != null && d.delta !== 0 && ` · ${d.delta > 0 ? '+' : '−'}${Math.abs(d.delta)}%`}
+    </span>
+  );
+  return (
+    <section className={`pt__hour pt__hour--${d.kind} pt__hour--${layout} ${d.top ? 'is-top' : ''}`} aria-live="polite" aria-label={`${d.range}, ${d.tag}`}>
+      <header className="pt__hour-head">
+        <strong>{d.range}</strong>
+        {layout === 'strip' && tag}
+        {layout === 'strip' && top}
+        {d.picked && (
+          <button type="button" className="pt__hour-clear" onClick={onClear} aria-label="Back to the current hour" title="Back to the current hour">
+            ×
+          </button>
+        )}
+      </header>
+      {layout === 'stack' && (
+        <div className="pt__hour-chips">
+          {tag}
+          {top}
+          {badge}
+        </div>
+      )}
+      <div className="pt__hour-main">
+        <p className="pt__big">
+          {d.value != null ? (
+            <>
+              <strong>{formatNumber(Math.round(d.value))}</strong>
+              <span>{d.unit}</span>
+            </>
+          ) : (
+            <span className="pt__none">No data</span>
+          )}
+        </p>
+        {layout === 'strip' && badge}
+      </div>
+      <p className="pt__hour-note" title={d.note}>
+        {d.note}
+      </p>
+    </section>
   );
 }
 

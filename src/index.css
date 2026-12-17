@@ -1769,14 +1769,6 @@ a, [role='button'], [role='radio'], [role='option'], [role='switch'] { -webkit-t
 .pt__bars:focus-visible .pt__bar:not(.is-hover) .pt__fill { opacity: 0.55; }
 @media (hover: hover) { .pt__bars:hover .pt__bar:not(.is-hover) .pt__fill { opacity: 0.55; } }
 /* the tooltip above the hour being pointed at */
-.pt__tip {
-  position: absolute; top: -6px; transform: translate(-50%, -100%); z-index: 2; pointer-events: none;
-  padding: 5px 9px; border-radius: 8px; background: var(--text); color: #fff; font-size: 12px; white-space: nowrap;
-  font-variant-numeric: tabular-nums; box-shadow: var(--shadow-pop);
-}
-.pt__tip b { font-weight: 700; margin-right: 4px; }
-.pt__tip[data-edge='start'] { transform: translate(-12px, -100%); }
-.pt__tip[data-edge='end'] { transform: translate(calc(-100% + 12px), -100%); }
 .pt__axis { display: grid; gap: 2px; margin-top: 8px; }
 .pt__axis span { font-size: 11px; color: var(--muted); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
@@ -2435,6 +2427,8 @@ mark.hl { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1p
 
 /* the clock's legend: one quiet row of swatches, matching the wedges */
 .ptc__legend { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 11px; color: var(--muted); }
+/* more than three entries: a three-column grid, so a second row lines up under the first */
+.ptc__legend:has(li:nth-child(4)) { display: grid; grid-template-columns: repeat(3, max-content); justify-content: center; column-gap: 16px; }
 .ptc__legend li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .ptc__key { width: 10px; height: 10px; border-radius: 3px 3px 1px 1px; flex-shrink: 0; }
 .ptc__key--past { background: color-mix(in srgb, var(--primary) 45%, var(--surface)); }
@@ -2485,17 +2479,27 @@ mark.hl { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1p
    floating in empty space; narrow cards stack them under it */
 .pt { container-type: inline-size; container-name: pt; }
 .pt__clockview { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-@container pt (min-width: 500px) {
+/* the narrowest side-by-side cards: two legend columns rather than overflow */
+@container pt (min-width: 400px) and (max-width: 409px) {
+  .pt__clockview .ptc__legend:has(li:nth-child(4)) { grid-template-columns: repeat(2, max-content); }
+}
+/* side-by-side but still narrow (laptops): a slightly tighter legend, so three columns fit under the dial */
+@container pt (min-width: 400px) and (max-width: 559px) {
+  .pt .pt__clockview { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } /* .pt: wins over the general side-by-side rule below */
+  .pt__clockview .ptc__legend { font-size: 11px; column-gap: 8px !important; }
+  .pt__clockview .ptc__legend li { gap: 4px; }
+}
+@container pt (min-width: 400px) {
+  /* the dial and its legend on the left set the height (it never changes); the
+     hour's details sit beside them, centred, so no hour can make the card taller */
   .pt__clockview {
-    display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr;
-    column-gap: 28px; align-items: center;
+    display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto auto;
+    column-gap: 22px; row-gap: 4px; align-items: center;
   }
-  .pt__clockview .ptc { grid-column: 1; grid-row: 1 / -1; }
-  .pt__clockview .ptc__legend { grid-column: 2; grid-row: 2; flex-direction: column; align-items: flex-start; gap: 10px; margin: 0; font-size: 13px; }
-  .pt__clockview .ptc__legend li { gap: 10px; }
-  .pt__clockview .ptc__key { width: 12px; height: 12px; }
-  .pt__clockview .ptc__key--outline { width: 14px; height: 0; }
-  .pt__clockview .pt__summary { grid-column: 2; grid-row: 3; align-items: flex-start; text-align: left; margin-top: 20px; padding-top: 16px; border-top: 1px dashed var(--border); }
+  .pt__clockview .ptc { grid-column: 1; grid-row: 1; }
+  .pt__clockview .ptc__legend { grid-column: 1; grid-row: 2; justify-content: center; flex-wrap: wrap; gap: 6px 14px; margin: 0; font-size: 12px; }
+  .pt__clockview .pt__summary { grid-column: 2; grid-row: 1 / -1; align-items: flex-start; text-align: left; margin: 0; }
+  .pt__clockview .pt__hour { grid-column: 2; grid-row: 1 / -1; margin: 0; }
 }
 
 /* ══ Avg dwell: smooth distribution (DwellSpread.tsx) ═════════════════════ */
@@ -2980,3 +2984,58 @@ mark.hl { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1p
 /* moved content (shared/ui/useMovableContent.ts) and the card's place for it lay
    out as if they weren't there, so the card's flex layout is unchanged */
 .movable, .card__slot { display: contents; }
+
+/* ══ Popular times: one hour in full (PopularTimesCard.tsx, HourPanel) ══
+   Two shapes, neither wraps mid-word nor grows the card: a narrow stack beside
+   the clock, and a fixed-height strip over the bars (in place of the headline). */
+.pt__hour {
+  position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 14px;
+  border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border);
+}
+.pt__clockview .pt__hour { margin-top: 12px; }
+.pt__hour.is-top { border-color: color-mix(in srgb, var(--peak) 45%, var(--border)); background: color-mix(in srgb, var(--peak) 6%, var(--surface-2)); }
+.pt__hour-head { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
+.pt__hour-head:has(.pt__hour-clear) { padding-right: 30px; }
+.pt__hour-head strong { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pt__hour-tag, .pt__hour-top { flex-shrink: 0; white-space: nowrap; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+.pt__hour-tag { color: var(--primary-600); background: var(--primary-50); }
+.pt__hour--live .pt__hour-tag { color: #fff; background: var(--primary); }
+.pt__hour--forecast .pt__hour-tag, .pt__hour--usual .pt__hour-tag { color: var(--text-2); background: var(--surface-3); }
+.pt__hour-top { color: var(--peak-text); background: var(--peak-50); }
+.pt__hour .pt__badge { flex-shrink: 0; white-space: nowrap; }
+.pt__hour-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pt__hour-clear {
+  position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; cursor: pointer;
+  font-size: 18px; line-height: 1; color: var(--muted);
+}
+@media (hover: hover) { .pt__hour-clear:hover { background: var(--surface-3); color: var(--text); } }
+.pt__hour-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.pt__hour-main .pt__big { min-width: 0; }
+.pt__hour-main .pt__big strong { font-size: 28px; }
+.pt__hour-main .pt__big > span { overflow: hidden; text-overflow: ellipsis; }
+.pt__hour-note { font-size: 12px; color: var(--muted); line-height: 1.4; }
+/* beside the clock: the note may take two lines */
+.pt__hour--stack .pt__hour-note { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+/* the stack is narrow: the unit goes under the number rather than being cut off */
+.pt__hour--stack .pt__big { flex-direction: column; align-items: flex-start; gap: 0; }
+.pt__hour--stack .pt__big > span { white-space: normal; }
+/* the same size whatever the hour: room for two note lines and the chip row */
+.pt__hour--stack .pt__hour-note { min-height: calc(2 * 1.4em); }
+.pt__hour--stack .pt__hour-chips { min-height: 24px; }
+.pt__hour-main { min-height: 36px; }
+/* over the bars: exactly three rows, so the bars below never move */
+.pt__hour--strip { margin-bottom: 22px; } /* room for the Peak tag over the tallest bar */
+.pt__hour--strip .pt__hour-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── the busiest hour: one amber accent on the clock, the bars, the legend and the panel ── */
+.pt { --peak: #f59e0b; --peak-text: #b45309; --peak-50: #fef3c7; }
+.ptc__hour.is-top .ptc__wedge { stroke: var(--peak); stroke-width: 2; }
+.ptc__top { fill: var(--peak); stroke: var(--surface); stroke-width: 2; }
+.ptc__key--peak { background: var(--surface); box-shadow: inset 0 0 0 2px var(--peak); }
+.pt__bar.is-top .pt__fill { outline: 2px solid var(--peak); outline-offset: 1px; }
+.pt__peak-tag {
+  position: absolute; left: 50%; z-index: 1; transform: translate(-50%, -6px); pointer-events: none;
+  padding: 1px 5px; border-radius: 5px; background: var(--peak-50); color: var(--peak-text);
+  font-size: 9px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; transition: bottom 0.6s var(--ease);
+}
+@media (prefers-reduced-motion: reduce) { .pt__peak-tag { transition: none; } }

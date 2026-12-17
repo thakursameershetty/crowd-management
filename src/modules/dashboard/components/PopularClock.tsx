@@ -26,6 +26,8 @@ interface PopularClockProps {
   nowAt: number | null;
   /** Mark this hour as the peak (past day / another weekday). */
   peakIndex: number | null;
+  /** The busiest hour on the dial: an amber outline and a dot on the rim. */
+  topIndex?: number | null;
   hover: number | null;
   onHover: (i: number | null) => void;
   /** What the middle of the dial says when nothing is pointed at. */
@@ -110,7 +112,7 @@ export function drawClockSkeleton(S: number) {
   return out;
 }
 
-export function PopularClock({ hours, showUsual, nowAt, peakIndex, hover, onHover, hub, hoverHub, ariaLabel }: PopularClockProps) {
+export function PopularClock({ hours, showUsual, nowAt, peakIndex, topIndex = null, hover, onHover, hub, hoverHub, ariaLabel }: PopularClockProps) {
   const [boxRef, { width }] = useElementSize<HTMLDivElement>();
   const [svgEl, setSvgEl] = useState<SVGSVGElement | null>(null);
   const [seen, setSeen] = useState(false);
@@ -279,7 +281,7 @@ export function PopularClock({ hours, showUsual, nowAt, peakIndex, hover, onHove
             const r1 = rOf(h.value);
             const ghost = h.kind === 'live' && h.usual > 0 ? rOf(h.usual) : 0;
             return (
-              <g key={h.hour} className={`ptc__hour ptc__hour--${h.kind} ${hover === i ? 'is-hover' : ''} ${peakIndex === i ? 'is-peak' : ''}`} style={{ ['--i' as string]: i }}>
+              <g key={h.hour} className={`ptc__hour ptc__hour--${h.kind} ${hover === i ? 'is-hover' : ''} ${peakIndex === i ? 'is-peak' : ''} ${topIndex === i ? 'is-top' : ''}`} style={{ ['--i' as string]: i }}>
                 {/* empty hours keep a faint slot, so the dial reads as a whole day */}
                 <path className="ptc__slot" d={wedge(c, rIn, rIn + 3, a0, a1)} />
                 {ghost > 0 && <path className="ptc__ghost" d={roundedWedge(c, rIn, ghost, a0, a1, ROUND)} />}
@@ -295,6 +297,13 @@ export function PopularClock({ hours, showUsual, nowAt, peakIndex, hover, onHove
               </g>
             );
           })}
+
+          {/* the busiest hour: an amber dot on the rim at its middle */}
+          {topIndex != null && (
+            <circle className="ptc__top" cx={pt(c, rTick, angleAt(topIndex + 0.5))[0]} cy={pt(c, rTick, angleAt(topIndex + 0.5))[1]} r={4}>
+              <title>{`Busiest hour: ${hours[topIndex].hour}`}</title>
+            </circle>
+          )}
 
           {/* now: a short red marker on the rim, outside the hours, so it never covers one */}
           {hand != null && (
