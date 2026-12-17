@@ -27,16 +27,63 @@ interface CardProps {
   expandable?: boolean;
   /** Extra explanation for the expanded view, after the info text. */
   about?: ReactNode;
+  /** Long lists (visitor log, alerts): the header and its controls stick under the
+      page header, and once the card reaches the top it goes full width (immersive). */
+  stickyHead?: boolean;
+  /** With stickyHead: controls under the header (search, filter chips) that stick with it. */
+  bar?: ReactNode;
   children: ReactNode;
 }
 
 /** Dashboard card: icon tile + title header, optional per-card refresh. */
-export function Card({ title, icon: Icon, info, subtitle, actions, onRefresh, refreshing, className = '', expandable, about, children }: CardProps) {
+export function Card({ title, icon: Icon, info, subtitle, actions, onRefresh, refreshing, className = '', expandable, about, stickyHead, bar, children }: CardProps) {
   const cardIcon = useIconAnimation();
   const refreshIcon = useIconAnimation();
   const sectionRef = useRef<HTMLElement>(null);
   // expanded: the content moves into a focus dialog; the card keeps its place (and height) in the grid
   const { open: expanded, expand, collapse, cardStyle } = useFocusMorph<{ height: number }>();
+
+  /* Sticky head: publish its height (--card-head-h) so what sticks below it (column
+     headings, filters) sits flush; and go immersive once the card's top has
+     reached the page header, i.e. the list is being read. */
+  const [immersive, setImmersive] = useState(false);
+  const stickRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const section = sectionRef.current;
+    const head = stickRef.current;
+    if (!stickyHead || !section || !head) return;
+    const setHeadH = () => {
+      section.style.setProperty('--card-head-h', `${head.offsetHeight}px`);
+      /* How far down the block its controls start: on phones only the controls stay
+         pinned and the title row slides away under the page header (CSS uses this). */
+      const controls = (headRef.current?.hasAttribute('data-stacked') ? actionsRef.current : null) ?? head.querySelector<HTMLElement>('.card__bar');
+      const lift = controls ? Math.max(0, controls.getBoundingClientRect().top - head.getBoundingClientRect().top - 12) : 0;
+      section.style.setProperty('--card-head-lift', `${Math.round(lift)}px`);
+    };
+    setHeadH();
+    const ro = new ResizeObserver(setHeadH);
+    ro.observe(head);
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const topbar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--topbar-h')) || 72;
+      const r = section.getBoundingClientRect();
+      // reached the header, and enough of the list left to be worth it
+      setImmersive(r.top <= topbar + 1 && r.bottom > topbar + head.offsetHeight + 120);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [stickyHead]);
   // the content is built once and moved into the dialog and back, never rebuilt:
   // no refetching or reloading when the card opens or closes
   const { host, place } = useMovableContent();
@@ -153,7 +200,14 @@ export function Card({ title, icon: Icon, info, subtitle, actions, onRefresh, re
   );
 
   const card = (
-    <section ref={sectionRef} className={`card ${className}`} style={cardStyle} aria-label={title} onPointerEnter={cardIcon.start} onPointerLeave={mouseOnly(cardIcon.stop)}>
+    <section
+      ref={sectionRef}
+      className={`card ${className}`}
+      style={cardStyle}
+      data-sticky-head={stickyHead || undefined}
+      data-immersive={(stickyHead && immersive) || undefined}
+      aria-label={title} onPointerEnter={cardIcon.start} onPointerLeave={mouseOnly(cardIcon.stop)}>
+      <div ref={stickRef} className="card__stick">
       <header ref={headRef} className="card__head" data-stacked={stacked || undefined}>
         {Icon && (
           <span className="card__icon">
@@ -175,6 +229,8 @@ export function Card({ title, icon: Icon, info, subtitle, actions, onRefresh, re
         {expandable && <ExpandButton title={title} onClick={() => expand({ height: sectionRef.current?.offsetHeight ?? 0 }, sectionRef.current)} />}
         {refreshButton}
       </header>
+      {bar && <div className="card__bar">{bar}</div>}
+      </div>
       <div ref={place} className="card__slot" />
     </section>
   );

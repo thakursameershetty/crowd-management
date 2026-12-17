@@ -484,8 +484,9 @@ export function EntriesPage() {
           </div>
         }
         className="table-card"
+        stickyHead
+        bar={<ActiveFilters value={filters} onChange={applyFilters} tz={tz} />}
       >
-        <ActiveFilters value={filters} onChange={applyFilters} tz={tz} />
         <FilterTray open={trayOpen} onClose={closeTray} value={filters} onApply={applyFilters} records={searched} returnFocus={filterBtn} tz={tz} today={today} date={date} place={site!.city} />
         {exportError && (
           <p className="log-note log-note--error" role="alert">

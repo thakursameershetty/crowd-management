@@ -90,6 +90,34 @@ export function AlertsPage() {
       title="Alerts"
       icon={BellIcon}
       className="alerts-page"
+      stickyHead
+      bar={
+        <>
+          <div className="alerts-page__bar">
+            <SearchField value={query} onChange={setQuery} label="Search alerts by person or zone" placeholder="Search person or zone" className="alerts-page__search" />
+            <Select<Window> label="Time" size="sm" value={win} onChange={setWin} options={WINDOWS.map(({ value, label }) => ({ value, label }))} align="end" />
+            <Switch checked={siteOnly} onChange={setSiteOnly} label="This site only" />
+          </div>
+
+          <ElsewhereHint siteOnly={siteOnly} onShow={() => setSiteOnly(false)} />
+
+          <div className="alerts-page__chips" role="group" aria-label="Filter alerts">
+            {kindsPresent.map((k) => (
+              <Chip key={k} pressed={kinds.includes(k)} onClick={() => setKinds((v) => toggle(v, k))}>
+                <span className={`filter-chip__arrow ${k === 'crowding' ? 'is-crowding' : isEntryAction(k) ? 'is-entry' : 'is-exit'}`} aria-hidden>
+                  {createElement(actionIcon(k), { size: 14, strokeWidth: 2.2 })}
+                </span>
+                {actionLabel(k)}
+              </Chip>
+            ))}
+            {filtering && (
+              <button type="button" className="alerts-page__reset" onClick={reset}>
+                Reset
+              </button>
+            )}
+          </div>
+        </>
+      }
       info={{
         label: 'About alerts',
         content: (
@@ -112,29 +140,6 @@ export function AlertsPage() {
         </button>
       }
     >
-      <div className="alerts-page__bar">
-        <SearchField value={query} onChange={setQuery} label="Search alerts by person or zone" placeholder="Search person or zone" className="alerts-page__search" />
-        <Select<Window> label="Time" size="sm" value={win} onChange={setWin} options={WINDOWS.map(({ value, label }) => ({ value, label }))} align="end" />
-        <Switch checked={siteOnly} onChange={setSiteOnly} label="This site only" />
-      </div>
-
-      <ElsewhereHint siteOnly={siteOnly} onShow={() => setSiteOnly(false)} />
-
-      <div className="alerts-page__chips" role="group" aria-label="Filter alerts">
-        {kindsPresent.map((k) => (
-          <Chip key={k} pressed={kinds.includes(k)} onClick={() => setKinds((v) => toggle(v, k))}>
-            <span className={`filter-chip__arrow ${k === 'crowding' ? 'is-crowding' : isEntryAction(k) ? 'is-entry' : 'is-exit'}`} aria-hidden>
-              {createElement(actionIcon(k), { size: 14, strokeWidth: 2.2 })}
-            </span>
-            {actionLabel(k)}
-          </Chip>
-        ))}
-        {filtering && (
-          <button type="button" className="alerts-page__reset" onClick={reset}>
-            Reset
-          </button>
-        )}
-      </div>
 
       {matched.length > 0 && (
         <p className="alerts-page__tally">

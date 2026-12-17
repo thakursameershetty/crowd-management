@@ -312,7 +312,7 @@ a, [role='button'], [role='radio'], [role='option'], [role='switch'] { -webkit-t
 .topbar__alerts { display: flex; align-items: center; }
 /* wide screens: one row, the bell after the pickers; narrower, the pickers wrap under the title and the bell stays top right */
 @media (min-width: 1101px) { .topbar__alerts { order: 2; } }
-.content { padding: 8px 32px 48px; display: flex; flex-direction: column; gap: 20px; }
+.content { --content-px: 32px; padding: 8px var(--content-px) 48px; display: flex; flex-direction: column; gap: 20px; }
 
 @keyframes ping {
   0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.5); }
@@ -494,6 +494,56 @@ a, [role='button'], [role='radio'], [role='option'], [role='switch'] { -webkit-t
   box-shadow: var(--shadow-card); padding: 20px;
 }
 .card__head { display: flex; align-items: center; gap: 12px; min-height: 38px; margin-bottom: 18px; }
+.card__stick { display: contents; }
+
+/* Long lists (Visitor log, Alerts): the header and its controls stick under the
+   page header as one block. Once the card's top reaches the page header the
+   card turns immersive: it spreads to the edges of the page and drops its
+   corners, border and shadow, so the list reads as the page itself. --bleed is
+   how far it spreads; everything inside adds it to its padding, so the content
+   stays exactly where it was and only the surface grows. It is a registered
+   length so that it animates, and everything that uses it moves with it. */
+@property --bleed { syntax: '<length>'; inherits: true; initial-value: 0px; }
+/* how much of the card stays pinned: what sticks inside it (column headings) goes below */
+@property --card-pin-h { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.card[data-sticky-head] {
+  --bleed: 0px; --card-pin-h: var(--card-head-h, 0px);
+  margin-inline: calc(-1 * var(--bleed)); padding-inline: calc(20px + var(--bleed));
+  transition: --bleed 0.28s var(--ease), border-radius 0.28s var(--ease), border-color 0.28s var(--ease), box-shadow 0.28s var(--ease);
+}
+.card[data-sticky-head] .table :is(th, td):first-child { padding-left: calc(20px + var(--bleed)); }
+.card[data-sticky-head] .table :is(th, td):last-child { padding-right: calc(20px + var(--bleed)); }
+.card[data-sticky-head] > .card__stick {
+  display: block; position: sticky; top: var(--topbar-h, 72px); z-index: 6;
+  margin: -20px calc(-20px - var(--bleed)) 0; padding: 20px calc(20px + var(--bleed)) 0;
+  background: var(--surface); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  transition: border-radius 0.28s var(--ease), box-shadow 0.2s var(--ease);
+}
+.card[data-immersive] {
+  --bleed: var(--content-px, 32px);
+  border-radius: 0; border-color: transparent; box-shadow: none;
+}
+.card[data-immersive] > .card__stick { border-radius: 0; }
+/* no stuck column heading below it (Alerts; the log on narrow screens, where the
+   table scrolls sideways and its heading can't stick): the block carries the edge */
+.card[data-immersive]:not(.table-card) > .card__stick {
+  box-shadow: 0 1px 0 var(--border), 0 12px 20px -16px rgba(16, 24, 40, 0.22);
+}
+@media (max-width: 900px) {
+  .card[data-immersive].table-card > .card__stick { box-shadow: 0 1px 0 var(--border), 0 12px 20px -16px rgba(16, 24, 40, 0.22); }
+}
+/* the page header and the immersive list meet as one surface: a hairline, no pocket */
+.main:has(.card[data-immersive]) .topbar { box-shadow: 0 1px 0 var(--border); }
+.main:has(.card[data-immersive]) .topbar::after { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .card[data-sticky-head], .card[data-sticky-head] > .card__stick { transition: none; }
+}
+/* phones: the pinned block would take half the screen, so only its controls stay;
+   the card's title row slides up under the page header */
+@media (max-width: 640px) {
+  .card[data-sticky-head] { --card-pin-h: calc(var(--card-head-h, 0px) - var(--card-head-lift, 0px)); }
+  .card[data-sticky-head] > .card__stick { top: calc(var(--topbar-h, 72px) - var(--card-head-lift, 0px)); }
+}
 .card__icon {
   width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0;
   background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
@@ -824,7 +874,8 @@ a, [role='button'], [role='radio'], [role='option'], [role='switch'] { -webkit-t
 .alerts-page { height: auto; }
 .alerts-page__bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 .alerts-page__search { flex: 1 1 260px; width: auto; }
-.alerts-page__chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.alerts-page__chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-bottom: 14px; }
+.alerts-page__chips:empty { padding-bottom: 4px; }
 .alerts-page__sep { width: 1px; height: 20px; margin: 0 4px; background: var(--border); }
 .alerts-page__reset { padding: 0 6px; border: 0; background: none; cursor: pointer; font: inherit; font-size: 13px; color: var(--muted); }
 @media (hover: hover) { .alerts-page__reset:hover { color: var(--text); text-decoration: underline; } }
@@ -861,12 +912,12 @@ a, [role='button'], [role='radio'], [role='option'], [role='switch'] { -webkit-t
 .table-card { padding-bottom: 0; }
 /* clip, not auto: a scrolling box would trap the sticky header inside it.
    (Phones get horizontal scrolling back below, where it matters more.) */
-.table-wrap { margin: 0 -20px; overflow-x: clip; }
+.table-wrap { margin: 0 calc(-20px - var(--bleed, 0px)); overflow-x: clip; }
 .table-sticky-marker { height: 0; }
 /* separate + spacing 0: with collapsed borders a sticky cell leaves its border behind */
 .table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
 .table th {
-  position: sticky; top: var(--topbar-h, 72px); z-index: 2;
+  position: sticky; top: calc(var(--topbar-h, 72px) + var(--card-pin-h)); z-index: 2;
   text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase;
   letter-spacing: 0.06em; padding: 11px 20px; white-space: nowrap;
   background: var(--surface-2);
@@ -972,7 +1023,7 @@ a, [role='button'], [role='radio'], [role='option'], [role='switch'] { -webkit-t
   .topbar { padding: 12px 16px; }
   .topbar__menu { display: inline-grid; }
   .sitepicker .select__trigger { min-width: 0; }
-  .content { padding: 4px 16px 32px; }
+  .content { --content-px: 16px; padding: 4px var(--content-px) 32px; }
 }
 @media (max-width: 640px) {
   .bento__metric { grid-column: span 12; }
@@ -1955,13 +2006,13 @@ html[data-resuming] *::after {
 @media (max-width: 900px) { .skel-entries__summary { grid-template-columns: 1fr; } .skel-entries__row > :nth-child(n + 5) { display: none; } }
 
 /* ══ Visit timeline (VisitTimeline.tsx): the visitor log as a day view ══════ */
-.vt { --vt-name: 232px; --vt-row: 56px; margin: 0 -20px; font-size: 13px; }
+.vt { --vt-name: calc(232px + var(--bleed, 0px)); --vt-row: 56px; margin: 0 calc(-20px - var(--bleed, 0px)); font-size: 13px; }
 .vt__head, .vt__row { display: grid; grid-template-columns: var(--vt-name) 1fr; align-items: center; }
-.vt__name-col { padding: 0 16px 0 20px; min-width: 0; }
-.vt__track { position: relative; height: 100%; margin-right: 28px; }
+.vt__name-col { padding: 0 16px 0 calc(20px + var(--bleed, 0px)); min-width: 0; }
+.vt__track { position: relative; height: 100%; margin-right: calc(28px + var(--bleed, 0px)); }
 /* the axis sticks under the top bar, like the table's header */
 .vt__head {
-  position: sticky; top: var(--topbar-h, 72px); z-index: 3; height: 40px;
+  position: sticky; top: calc(var(--topbar-h, 72px) + var(--card-pin-h)); z-index: 3; height: 40px;
   background: var(--surface-2); box-shadow: inset 0 1px 0 var(--border), inset 0 -1px 0 var(--border);
   font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em;
 }
@@ -1973,13 +2024,14 @@ html[data-resuming] *::after {
 .vt__tick[data-edge='end'] { transform: translate(-100%, -50%); }
 .vt__body { position: relative; }
 /* grid lines + now line: one layer behind the rows, over the track column */
-.vt__grid { position: absolute; top: 0; bottom: 0; left: var(--vt-name); right: 28px; pointer-events: none; }
+/* spans the track column exactly: the track's right margin grows with --bleed (immersive), so this must too */
+.vt__grid { position: absolute; top: 0; bottom: 0; left: var(--vt-name); right: calc(28px + var(--bleed, 0px)); pointer-events: none; }
 .vt__grid i { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--border); }
 .vt__now { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--danger); z-index: 1; }
-.vt__now span {
-  position: absolute; top: 4px; left: 4px; padding: 1px 6px; border-radius: 6px;
-  background: var(--danger); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: 0.02em;
-}
+.vt__now span { display: none; }
+/* the "Now" pill rides on the sticky time axis, above its line, so it stays in
+   view however far the list scrolls; a time label right under it steps aside */
+.vt__tick[data-near-now] { visibility: hidden; }
 .vt__rows { list-style: none; margin: 0; padding: 0; }
 .vt__rows.is-stale { opacity: 0.5; }
 .vt__row {
@@ -2034,7 +2086,12 @@ html[data-resuming] *::after {
 }
 /* phones: a narrow name column carries the times; bars go unlabelled */
 /* the axis pill and per-row now marks are for the phone layout only */
-.vt__now-tick, .vt__track-now { display: none; }
+.vt__now-tick {
+  position: absolute; top: 50%; z-index: 1; transform: translate(-50%, -50%);
+  padding: 2px 7px; border-radius: 6px; background: var(--danger); color: #fff;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.02em; text-transform: none; line-height: 1.4;
+}
+.vt__track-now { display: none; }
 /* phones: no side name column. Each person is a stacked row (name and summary,
    then a full-width rail with faint hour lines and a short "now" mark), under
    one sticky axis that carries a single "Now" pill. */
@@ -2043,17 +2100,12 @@ html[data-resuming] *::after {
   .vt__head, .vt__row { grid-template-columns: minmax(0, 1fr); }
   .vt__head { height: 34px; }
   .vt__head > .vt__name-col { display: none; }
-  .vt__track { margin: 0 16px; }
+  .vt__track { margin: 0 calc(16px + var(--bleed, 0px)); }
   .vt__grid { display: none; }
   .vt__tick { font-size: 10px; }
-  .vt__tick[data-near-now] { visibility: hidden; }
-  .vt__now-tick {
-    display: block; position: absolute; top: 50%; z-index: 1; transform: translate(-50%, -50%);
-    padding: 1px 6px; border-radius: 6px; background: var(--danger); color: #fff;
-    font-size: 10px; font-weight: 700; letter-spacing: 0.02em; text-transform: none;
-  }
+  .vt__now-tick { padding: 1px 6px; line-height: normal; }
   .vt__row { height: auto; padding: 11px 0 13px; row-gap: 8px; }
-  .vt__name-col { padding: 0 16px; }
+  .vt__name-col { padding: 0 calc(16px + var(--bleed, 0px)); }
   .vt__who .avatar { display: none; }
   .vt__who-text { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; }
   .vt__who-name { font-size: 14px; }

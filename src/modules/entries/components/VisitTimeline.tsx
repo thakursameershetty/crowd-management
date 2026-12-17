@@ -171,8 +171,8 @@ export function VisitTimeline({ people, siteId, siteName, tz, openEnd, showNow, 
               className="vt__tick"
               style={{ left: `${pct(t)}%` }}
               data-edge={i === 0 ? 'start' : i === axis.ticks.length - 1 ? 'end' : undefined}
-              // phones put a "Now" pill on the axis: a tick label right under it steps aside
-              data-near-now={nowVisible && Math.abs(pct(t) - nowPct!) < 9 ? '' : undefined}
+              // the axis carries a "Now" pill: a tick label right under it steps aside
+              data-near-now={nowVisible && (trackW ? (Math.abs(pct(t) - nowPct!) / 100) * trackW < 52 : Math.abs(pct(t) - nowPct!) < 9) ? '' : undefined}
             >
               {tickLabel(t)}
             </span>
