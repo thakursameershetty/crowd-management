@@ -1,10 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { io } from 'socket.io-client';
 import { MAX_ALERTS, SOCKET_URL, USE_MOCK } from '@/core/config';
 import { MockSocket } from '@/core/mock/mock-socket';
 import { isHidden } from '@/shared/lib/visibility';
 import type { AlertEvent, FlowLog, OccupancyEvent, ZoneCount } from '@/contracts';
 import { useAuth } from '@/modules/auth';
+import { useSite } from '@/modules/sites';
+import { createCrowdingDetector } from '../lib/crowding';
 
 /*
  * Real-time feed (brief §6). Events: `alert` and `live_occupancy`.
@@ -20,10 +22,14 @@ type Status = 'connecting' | 'connected' | 'disconnected';
 
 interface SocketContextValue {
   status: Status;
+  /** Every entry and exit from the feed (activity card, live in/out counts). */
   alerts: AlertEvent[];
+  /** What the bell and the Alerts page show: high-security movement and zones filling up. */
+  attention: AlertEvent[];
+  /** Unread attention alerts. */
   unread: number;
   markAllRead: () => void;
-  clearAlerts: () => void;
+  clearAttention: () => void;
   /** Latest occupancy keyed by `${siteId}|${zoneId ?? '*'}`. */
   occupancy: Record<string, OccupancyEvent>;
   /** Entry/exit times per site from `alert` events, last FLOW_KEEP_MS only. */
@@ -113,6 +119,13 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const { token } = useAuth();
   const [status, setStatus] = useState<Status>('connecting');
   const [alerts, setAlerts] = useState<AlertEvent[]>([]);
+  const [attention, setAttention] = useState<AlertEvent[]>([]);
+  // zone names and security levels, for naming a zone that fills up (the feed only sends ids)
+  const { sites } = useSite();
+  const sitesRef = useRef(sites);
+  useEffect(() => {
+    sitesRef.current = sites;
+  }, [sites]);
   const [flow, setFlow] = useState<Record<string, FlowLog>>({});
   const [connectedAt, setConnectedAt] = useState<number | null>(null);
   const [unread, setUnread] = useState(0);
@@ -139,22 +152,25 @@ export function SocketProvider({ children }: { children: ReactNode }) {
        batch instead of one per event, and no pile-up of stale updates on
        return. The buffer stays bounded: alerts are capped, occupancy keeps
        the latest value per key, and flow drops anything past FLOW_KEEP_MS. */
-    const buf = { alerts: [] as AlertEvent[], unread: 0, flow: {} as Record<string, FlowLog>, occupancy: {} as Record<string, OccupancyEvent> };
+    const buf = { alerts: [] as AlertEvent[], attention: [] as AlertEvent[], unread: 0, flow: {} as Record<string, FlowLog>, occupancy: {} as Record<string, OccupancyEvent> };
     let timer = 0;
     /* latest count per zone, per site: the server reports one zone at a time */
     const zoneTally: Record<string, Record<string, number>> = {};
+    const crowding = createCrowdingDetector();
 
     const flush = () => {
       timer = 0;
-      if (!buf.alerts.length && !buf.unread && !Object.keys(buf.flow).length && !Object.keys(buf.occupancy).length) return;
-      const { alerts: newAlerts, unread: newUnread, flow: newFlow, occupancy: newOcc } = buf;
+      if (!buf.alerts.length && !buf.attention.length && !buf.unread && !Object.keys(buf.flow).length && !Object.keys(buf.occupancy).length) return;
+      const { alerts: newAlerts, attention: newAttention, unread: newUnread, flow: newFlow, occupancy: newOcc } = buf;
       buf.alerts = [];
+      buf.attention = [];
       buf.unread = 0;
       buf.flow = {};
       buf.occupancy = {};
       const cutoff = Date.now() - FLOW_KEEP_MS;
       // React batches these into a single render
       if (newAlerts.length) setAlerts((prev) => [...newAlerts.reverse(), ...prev].slice(0, MAX_ALERTS));
+      if (newAttention.length) setAttention((prev) => [...newAttention.reverse(), ...prev].slice(0, MAX_ALERTS));
       if (newUnread) setUnread((n) => n + newUnread);
       if (Object.keys(newOcc).length) setOccupancy((prev) => ({ ...prev, ...newOcc }));
       if (Object.keys(newFlow).length) {
@@ -188,7 +204,12 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       const ev = toAlert(data);
       buf.alerts.push(ev);
       if (buf.alerts.length > MAX_ALERTS) buf.alerts.splice(0, buf.alerts.length - MAX_ALERTS);
-      buf.unread++;
+      // only movement in a high-security zone needs attention; the rest is routine
+      // (it is all in the visitor log and the activity card)
+      if (ev.severity === 'high') {
+        buf.attention.push({ ...ev, kind: 'movement' });
+        buf.unread++;
+      }
       // Count entries and exits per site: the REST API has no exit counts, but
       // the brief's alert event fires on every entry and every exit.
       if (ev.siteId && (ev.action === 'entry' || ev.action === 'exit')) {
@@ -214,6 +235,25 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         if (z) {
           const tally = (zoneTally[z.siteId] ??= {});
           tally[z.zoneId] = z.zoneCount;
+          const now = Date.now();
+          const rise = crowding(`${z.siteId}|${z.zoneId}`, z.zoneCount, now);
+          if (rise) {
+            const site = sitesRef.current.find((s) => s.siteId === z.siteId);
+            const zone = site?.zones.find((x) => x.zoneId === z.zoneId);
+            buf.attention.push({
+              id: `crowding-${z.siteId}-${z.zoneId}-${now}`,
+              receivedAt: now,
+              action: 'crowding',
+              kind: 'crowding',
+              siteId: z.siteId,
+              siteName: site?.name,
+              zoneName: zone?.name,
+              severity: zone?.securityLevel ?? 'medium',
+              detail: `${rise.from} → ${rise.to} people in ${rise.minutes} min`,
+              raw: null,
+            });
+            buf.unread++;
+          }
           buf.occupancy[`${z.siteId}|*`] = {
             siteId: z.siteId,
             count: z.siteCount,
@@ -237,13 +277,14 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   }, [token]);
 
   const markAllRead = useCallback(() => setUnread(0), []);
-  const clearAlerts = useCallback(() => {
-    setAlerts([]);
+  // clears the attention list only: the activity card and live counts keep the full feed
+  const clearAttention = useCallback(() => {
+    setAttention([]);
     setUnread(0);
   }, []);
 
   return (
-    <SocketContext.Provider value={{ status, alerts, unread, markAllRead, clearAlerts, occupancy, flow, connectedAt }}>
+    <SocketContext.Provider value={{ status, alerts, attention, unread, markAllRead, clearAttention, occupancy, flow, connectedAt }}>
       {children}
     </SocketContext.Provider>
   );

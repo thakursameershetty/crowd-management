@@ -11,6 +11,10 @@ export interface AlertEvent {
   severity: string;
   personName?: string;
   raw: unknown;
+  /** Set on alerts that need attention: movement in a high-security zone, or a zone filling up fast. */
+  kind?: 'movement' | 'crowding';
+  /** A short explanation, e.g. "20 → 31 people in 7 min" for crowding. */
+  detail?: string;
 }
 
 export interface OccupancyEvent {

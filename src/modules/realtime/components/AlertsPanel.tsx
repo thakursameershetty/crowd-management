@@ -20,10 +20,10 @@ const PANEL_LIMIT = 20;
 
 /** The list and the "view all" footer; mounted only while open, so its clock ticks only then. */
 function PanelBody({ siteOnly, onViewAll }: { siteOnly: boolean; onViewAll: () => void }) {
-  const { alerts } = useRealtime();
+  const { attention } = useRealtime();
   const { site } = useSite();
   const now = useNow(10_000);
-  const visible = siteOnly ? forSite(alerts, site?.siteId) : alerts;
+  const visible = siteOnly ? forSite(attention, site?.siteId) : attention;
 
   if (!visible.length) {
     return (
@@ -31,8 +31,8 @@ function PanelBody({ siteOnly, onViewAll }: { siteOnly: boolean; onViewAll: () =
         <span className="alerts__empty-icon" aria-hidden>
           <BellIcon size={20} />
         </span>
-        <p>No alerts yet</p>
-        <small>Entries and exits {siteOnly && site ? `at ${site.name} ` : ''}appear here as they happen.</small>
+        <p>Nothing needs attention</p>
+        <small>Movement in high-security zones and zones filling up fast {siteOnly && site ? `at ${site.name} ` : ''}appear here. Every entry and exit is in the Visitor log.</small>
       </div>
     );
   }
@@ -54,7 +54,7 @@ function PanelBody({ siteOnly, onViewAll }: { siteOnly: boolean; onViewAll: () =
 
 /** Bell button with the unread count; opens the latest alerts (popover, or a bottom sheet on phones). */
 export function AlertsPanel() {
-  const { alerts, unread, markAllRead, clearAlerts } = useRealtime();
+  const { attention, unread, markAllRead, clearAttention } = useRealtime();
   const navigate = useNavigate();
   const isPhone = useMediaQuery('(max-width: 640px)');
   // separate state for the sheet: it lives in <body>, outside the popover's root
@@ -77,7 +77,7 @@ export function AlertsPanel() {
   // whatever is on screen while open counts as read
   useEffect(() => {
     if (open) markAllRead();
-  }, [open, markAllRead, alerts.length]);
+  }, [open, markAllRead, attention.length]);
 
   const closeAll = () => {
     setSheetOpen(false);
@@ -91,7 +91,7 @@ export function AlertsPanel() {
   const siteSwitch = <Switch checked={siteOnly} onChange={setSiteOnly} label="This site only" />;
   const footer = (
     <>
-      <button type="button" className="btn btn--ghost btn--sm" onClick={clearAlerts} disabled={!alerts.length}>
+      <button type="button" className="btn btn--ghost btn--sm" onClick={clearAttention} disabled={!attention.length}>
         Clear
       </button>
       <button type="button" className="btn btn--primary btn--sm alerts__all" onClick={viewAll}>

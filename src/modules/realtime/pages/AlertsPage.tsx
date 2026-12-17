@@ -11,7 +11,8 @@ import { Select } from '@/shared/ui/Select';
 import { EmptyState } from '@/shared/ui/StateViews';
 import { Switch } from '@/shared/ui/Switch';
 import { AlertRow } from '../components/AlertRow';
-import { actionLabel, forSite, isEntryAction } from '../lib/alerts';
+import { actionGlyph, actionLabel, forSite, isEntryAction } from '../lib/alerts';
+import { useNavigate } from 'react-router-dom';
 import { useRealtime } from '../context/SocketContext';
 
 type Window = '5m' | '15m' | '1h' | 'all';
@@ -21,10 +22,10 @@ const WINDOWS: { value: Window; label: string; ms: number }[] = [
   { value: '1h', label: 'Last hour', ms: 60 * 60_000 },
   { value: 'all', label: 'Any time', ms: Infinity },
 ];
-const LEVELS = ['high', 'medium', 'low'] as const;
 /** Render this many rows, then "Show more" (the feed keeps up to MAX_ALERTS). */
 const PAGE = 100;
 
+const rank = (action: string) => (action === 'crowding' ? 2 : isEntryAction(action) ? 0 : 1);
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
 /** A pressable filter chip. */
@@ -38,13 +39,13 @@ function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () =>
 
 /** Every alert received since the app was opened: search, filter by time, type, zone level and site. */
 export function AlertsPage() {
-  const { alerts, markAllRead, clearAlerts, status } = useRealtime();
+  const { attention: alerts, markAllRead, clearAttention, status } = useRealtime();
+  const navigate = useNavigate();
   const { site } = useSite();
   const now = useNow(10_000);
   const [query, setQuery] = useState('');
   const [win, setWin] = useState<Window>('all');
   const [kinds, setKinds] = useState<string[]>([]);
-  const [levels, setLevels] = useState<string[]>([]);
   const [siteOnly, setSiteOnly] = useState(true);
   const [limit, setLimit] = useState(PAGE);
 
@@ -55,7 +56,8 @@ export function AlertsPage() {
 
   // the alert types present (entry, exit, zone-exit…), entries first
   const kindsPresent = useMemo(
-    () => [...new Set(alerts.map((a) => a.action))].sort((a, b) => Number(isEntryAction(b)) - Number(isEntryAction(a)) || a.localeCompare(b)),
+    // entries, then exits, then "filling up"
+    () => [...new Set(alerts.map((a) => a.action))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)),
     [alerts],
   );
 
@@ -66,16 +68,14 @@ export function AlertsPage() {
     (a: AlertEvent) =>
       a.receivedAt >= since &&
       (!kinds.length || kinds.includes(a.action)) &&
-      (!levels.length || levels.includes(a.severity)) &&
       (!terms.length || matchesAll([a.personName, a.zoneName, a.siteName].filter(Boolean).join(' '), terms)),
   );
-  const entries = matched.filter((a) => isEntryAction(a.action)).length;
-  const filtering = terms.length > 0 || kinds.length > 0 || levels.length > 0 || win !== 'all';
+  const crowdingCount = matched.filter((a) => a.kind === 'crowding').length;
+  const filtering = terms.length > 0 || kinds.length > 0 || win !== 'all';
   const reset = () => {
     setQuery('');
     setWin('all');
     setKinds([]);
-    setLevels([]);
   };
 
   return (
@@ -87,8 +87,8 @@ export function AlertsPage() {
         label: 'About alerts',
         content: (
           <>
-            Every entry and exit reported over the live feed since you opened the app (up to the last 500). Search by person or zone, and narrow by
-            time, type, zone level and site.
+            What may need an operator's attention, from the live feed since you opened the app: anyone entering or leaving a high-security zone,
+            and any zone filling up fast (10+ people and 30%+ within 10 minutes). Routine entries and exits are in the Visitor log.
           </>
         ),
       }}
@@ -100,7 +100,7 @@ export function AlertsPage() {
         </>
       }
       actions={
-        <button type="button" className="btn btn--ghost btn--sm" onClick={clearAlerts} disabled={!alerts.length}>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={clearAttention} disabled={!alerts.length}>
           Clear all
         </button>
       }
@@ -114,17 +114,10 @@ export function AlertsPage() {
       <div className="alerts-page__chips" role="group" aria-label="Filter alerts">
         {kindsPresent.map((k) => (
           <Chip key={k} pressed={kinds.includes(k)} onClick={() => setKinds((v) => toggle(v, k))}>
-            <span className={`filter-chip__arrow ${isEntryAction(k) ? 'is-entry' : 'is-exit'}`} aria-hidden>
-              {isEntryAction(k) ? '↙' : '↗'}
+            <span className={`filter-chip__arrow ${k === 'crowding' ? 'is-crowding' : isEntryAction(k) ? 'is-entry' : 'is-exit'}`} aria-hidden>
+              {actionGlyph(k)}
             </span>
             {actionLabel(k)}
-          </Chip>
-        ))}
-        {kindsPresent.length > 0 && <span className="alerts-page__sep" aria-hidden />}
-        {LEVELS.map((l) => (
-          <Chip key={l} pressed={levels.includes(l)} onClick={() => setLevels((v) => toggle(v, l))}>
-            <span className={`level-dot level-dot--${l}`} aria-hidden />
-            {actionLabel(l)}
           </Chip>
         ))}
         {filtering && (
@@ -136,14 +129,18 @@ export function AlertsPage() {
 
       {matched.length > 0 && (
         <p className="alerts-page__tally">
-          <span className="is-entry">{formatNumber(entries)} in</span>
-          <span className="is-exit">{formatNumber(matched.length - entries)} out</span>
+          <span className="is-high">{formatNumber(matched.length - crowdingCount)} high-security movements</span>
+          <span className="is-crowding">{formatNumber(crowdingCount)} filling up</span>
         </p>
       )}
 
       {!scoped.length ? (
         <EmptyState>
-          No alerts yet{siteOnly && site ? ` at ${site.name}` : ''}. They appear here as people enter and leave.
+          <strong>Nothing needs attention{siteOnly && site ? ` at ${site.name}` : ''} right now.</strong>
+          <span>Movement in high-security zones and zones filling up fast appear here. Routine entries and exits are in the Visitor log.</span>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => navigate('/entries')}>
+            Open Visitor log
+          </button>
         </EmptyState>
       ) : !matched.length ? (
         <EmptyState>

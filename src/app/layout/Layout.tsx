@@ -195,7 +195,7 @@ export function Layout() {
           <div className="topbar__titles">
             <h1 className="topbar__title">{isPerson ? 'Visit history' : (TITLES[pathname] ?? 'Crowd Management')}</h1>
             {isAlerts ? (
-              <p className="topbar__subtitle">Live entries and exits</p>
+              <p className="topbar__subtitle">Needs attention · live</p>
             ) : site && !isProfile && (
               <p className="topbar__subtitle">
                 {site.city}, {site.country}
