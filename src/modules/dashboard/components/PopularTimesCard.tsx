@@ -1,5 +1,5 @@
 import * as d3 from 'd3';
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { dashboardApi } from '../services/dashboard-api';
 import type { OccupancyBucket, Site } from '@/contracts';
 import { bucketHour, formatNumber } from '@/shared/lib/format';
@@ -12,7 +12,7 @@ import { RollingNumber } from '@/shared/ui/RollingNumber';
 import { Select } from '@/shared/ui/Select';
 import { drawClockSkeleton, PopularClock } from './PopularClock';
 import { formatClockIn, useNow } from '@/shared/hooks/useNow';
-import { mouseOnly } from '@/shared/lib/pointer';
+import { hapticTick } from '@/shared/lib/pointer';
 
 /* ══ Popular times ═════════════════════════════════════════
    How busy each hour is, against what is USUAL for that weekday.
@@ -85,6 +85,11 @@ export function PopularTimesCard({ site, date, isToday, buckets, loading, error,
   const [seen, setSeen] = useState(false);
   // callback ref: the bars only mount once loading finishes, so a mount-time ref would miss them
   const [barsEl, setBarsEl] = useState<HTMLDivElement | null>(null);
+  /* Bars scrub like the clock: press and drag sideways and the hour follows
+     the pointer by its position; a mouse simply points. Vertical swipes still
+     scroll the page (touch-action: pan-y). */
+  const barScrub = useRef<{ id: number; touch: boolean } | null>(null);
+  const lastBar = useRef<number | null>(null);
   // Clock or Bars, remembered in this browser
   const [view, setViewState] = useState<View>(() => (localStorage.getItem(VIEW_KEY) === 'bars' ? 'bars' : 'clock'));
   const setView = (v: View) => {
@@ -264,6 +269,32 @@ export function PopularTimesCard({ site, date, isToday, buckets, loading, error,
     };
   });
 
+  const barAt = (e: PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const k = Math.floor(((e.clientX - box.left) / box.width) * shownBars.length);
+    return from + Math.min(shownBars.length - 1, Math.max(0, k));
+  };
+  const pickBar = (i: number) => {
+    if (i === lastBar.current) return;
+    lastBar.current = i;
+    setHover(i);
+    if (barScrub.current?.touch) hapticTick();
+  };
+  const onBarsDown = (e: PointerEvent<HTMLDivElement>) => {
+    barScrub.current = { id: e.pointerId, touch: e.pointerType !== 'mouse' };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    lastBar.current = null;
+    pickBar(barAt(e));
+  };
+  const onBarsMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (barScrub.current?.id === e.pointerId || e.pointerType === 'mouse') pickBar(barAt(e));
+  };
+  const onBarsUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (barScrub.current?.id !== e.pointerId) return;
+    barScrub.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
+
   return (
     <Card
       expandable
@@ -370,14 +401,23 @@ export function PopularTimesCard({ site, date, isToday, buckets, loading, error,
             aria-label={`${head.value != null ? `${formatNumber(Math.round(head.value))} ${head.unit}. ` : ''}${head.note}. Average people inside per hour, ${bars[from].hour} to ${bars[to].hour}. Use the arrow keys to read each hour.`}
             onKeyDown={onBarsKey}
             onBlur={() => setHover(null)}
-            onPointerLeave={mouseOnly(() => setHover(null))}
+            onPointerDown={onBarsDown}
+            onPointerMove={onBarsMove}
+            onPointerUp={onBarsUp}
+            onPointerCancel={onBarsUp}
+            onPointerLeave={(e) => {
+              // a finger "leaves" as it lifts: only a mouse clears the selection
+              if (e.pointerType !== 'mouse') return;
+              lastBar.current = null;
+              setHover(null);
+            }}
           >
             {shownBars.map((b, k) => {
               const i = from + k;
               return (
                 <span
                   key={b.hour}
-                  className={`pt__bar pt__bar--${b.kind} ${hover === i ? 'is-hover' : ''} ${b.value <= 0 && !(b.kind === 'live' && b.usual > 0) ? 'is-empty' : ''}`} style={{ ['--i' as string]: k }} onPointerEnter={() => setHover(i)}>
+                  className={`pt__bar pt__bar--${b.kind} ${hover === i ? 'is-hover' : ''} ${b.value <= 0 && !(b.kind === 'live' && b.usual > 0) ? 'is-empty' : ''}`} style={{ ['--i' as string]: k }}>
                   {b.kind === 'live' && <i className="pt__ghost" style={{ height: seen ? pct(b.usual) : 0 }} />}
                   <i className="pt__fill" style={{ height: seen ? pct(b.value) : 0 }} />
                 </span>

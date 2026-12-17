@@ -1,6 +1,6 @@
-import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { useElementSize } from '@/shared/charts/useElementWidth';
-import { mouseOnly } from '@/shared/lib/pointer';
+import { hapticTick } from '@/shared/lib/pointer';
 
 /* ══ Popular times as a 24-hour clock ══════════════════════════════
    Each hour is a wedge around the dial (00:00 at the top, clockwise),
@@ -156,6 +156,56 @@ export function PopularClock({ hours, showUsual, nowAt, peakIndex, hover, onHove
     } else if (e.key === 'Escape') onHover(null);
   };
 
+  /* Scrubbing: press on the ring and drag around it; the hour follows the
+     pointer by its angle (clockwise from 12 o'clock), so a finger can sweep
+     through the day hour by hour. A mouse simply points. The selection stays
+     after a touch ends (see mouseOnly on leave). */
+  const scrub = useRef<{ id: number; touch: boolean } | null>(null);
+  const lastHour = useRef<number | null>(null);
+  const locate = (e: PointerEvent<SVGSVGElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - box.left) / box.width) * S - c;
+    const y = ((e.clientY - box.top) / box.height) * S - c;
+    let a = Math.atan2(x, -y);
+    if (a < 0) a += TAU;
+    return { hour: Math.min(hours.length - 1, Math.floor((a / TAU) * hours.length)), dist: Math.hypot(x, y) };
+  };
+  const pick = (hour: number) => {
+    if (hour === lastHour.current) return;
+    lastHour.current = hour;
+    onHover(hour);
+    if (scrub.current?.touch) hapticTick();
+  };
+  const onRing = (dist: number) => dist >= rIn - 6 && dist <= rTick + 14;
+  const onDown = (e: PointerEvent<SVGSVGElement>) => {
+    const { hour, dist } = locate(e);
+    if (!onRing(dist)) return;
+    scrub.current = { id: e.pointerId, touch: e.pointerType !== 'mouse' };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    lastHour.current = null;
+    pick(hour);
+  };
+  const onMove = (e: PointerEvent<SVGSVGElement>) => {
+    const { hour, dist } = locate(e);
+    // dragging: follow anywhere (the angle is unreliable only right at the centre)
+    if (scrub.current?.id === e.pointerId) return dist > 10 && pick(hour);
+    if (e.pointerType === 'mouse' && onRing(dist)) pick(hour);
+  };
+  const onUp = (e: PointerEvent<SVGSVGElement>) => {
+    if (scrub.current?.id !== e.pointerId) return;
+    scrub.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
+  // a touch drag that starts on the ring scrubs instead of scrolling the page
+  useEffect(() => {
+    if (!svgEl) return;
+    const stop = (e: TouchEvent) => {
+      if (scrub.current) e.preventDefault();
+    };
+    svgEl.addEventListener('touchmove', stop, { passive: false });
+    return () => svgEl.removeEventListener('touchmove', stop);
+  }, [svgEl]);
+
   const shown = hover != null ? hoverHub(hover) : hub;
   const hand = nowAt != null ? angleAt(nowAt) : null;
 
@@ -177,7 +227,16 @@ export function PopularClock({ hours, showUsual, nowAt, peakIndex, hover, onHove
           tabIndex={0}
           onKeyDown={onKey}
           onBlur={() => onHover(null)}
-          onPointerLeave={mouseOnly(() => onHover(null))}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={onUp}
+          onPointerLeave={(e) => {
+            // a finger "leaves" as it lifts: only a mouse clears the selection
+            if (e.pointerType !== 'mouse') return;
+            lastHour.current = null;
+            onHover(null);
+          }}
         >
           {/* stripes for the usual still to come: solid = happened, striped = expected */}
           <defs>
@@ -232,7 +291,7 @@ export function PopularClock({ hours, showUsual, nowAt, peakIndex, hover, onHove
                   />
                 )}
                 {/* the hit area: the whole slice, hub to rim */}
-                <path className="ptc__hit" d={wedge(c, rIn - 6, rTick + 6, angleAt(i), angleAt(i + 1))} onPointerEnter={() => onHover(i)} />
+                <path className="ptc__hit" d={wedge(c, rIn - 6, rTick + 6, angleAt(i), angleAt(i + 1))} />
               </g>
             );
           })}

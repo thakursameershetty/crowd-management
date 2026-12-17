@@ -11,3 +11,12 @@ export const mouseOnly =
   (e: PointerEvent<E>) => {
     if (e.pointerType === 'mouse') fn(e);
   };
+
+/** A very short vibration (Android browsers; elsewhere nothing), e.g. as a scrub passes each step. */
+export function hapticTick() {
+  try {
+    navigator.vibrate?.(4);
+  } catch {
+    /* not allowed here: no tick */
+  }
+}

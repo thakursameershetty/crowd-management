@@ -1744,6 +1744,8 @@ a, [role='button'], [role='radio'], [role='option'], [role='switch'] { -webkit-t
 }
 .pt__bars:focus-visible { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary); border-radius: 8px; }
 .pt__bar { position: relative; height: 100%; display: flex; align-items: flex-end; cursor: default; }
+/* touch: a sideways drag scrubs the hours; vertical swipes still scroll the page */
+.pt__bars { touch-action: pan-y; cursor: pointer; }
 /* slim capsules centred in each hour's slot, not filling it */
 .pt__bar i {
   position: absolute; left: 50%; width: min(100%, 11px); margin-left: calc(min(100%, 11px) / -2); bottom: 0; border-radius: 99px 99px 3px 3px;
@@ -2330,7 +2332,9 @@ mark.hl { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1p
 .ptc__hour--live .ptc__wedge { fill: var(--primary); }
 .ptc__svg[data-live] .ptc__hour--actual .ptc__wedge { fill: color-mix(in srgb, var(--primary) 45%, var(--surface)); }
 .ptc__ghost { fill: var(--surface-3); }
-.ptc__hit { fill: transparent; cursor: default; }
+.ptc__hit { fill: transparent; cursor: pointer; }
+/* touch: a drag that starts on the ring scrubs the hours instead of scrolling */
+.ptc__hit, .ptc__hour { touch-action: none; }
 /* pointing at an hour: the rest step back */
 .ptc__svg[data-hovering] .ptc__hour:not(.is-hover) .ptc__wedge { opacity: 0.4; }
 .ptc__hour.is-hover .ptc__slot { fill: var(--border-strong); }
