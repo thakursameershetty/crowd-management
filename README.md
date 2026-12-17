@@ -5,7 +5,8 @@ A single-page dashboard for monitoring venue occupancy, footfall, dwell time, de
 **Live demo:** https://crowd-management-one-mu.vercel.app
 **Test login:** `test@test.com` / `1234567890`
 
-> **Tip for reviewers:** the app runs on the real staging backend. Its simulation keeps only recent data (at the time of writing, from this morning on), so comparisons with yesterday, the 7-day trend and the "usual" pattern in Popular times say plainly that there is no earlier data instead of showing zeros. To see those features with weeks of history, run with `VITE_DATA_SOURCE=mock`.
+> [!NOTE]
+> The app runs on the real staging backend by default. Its simulation keeps only recent data (at the time of writing, from this morning on), so comparisons with yesterday, the 7-day trend and the "usual" pattern in Popular times say plainly that there is no earlier data instead of showing zeros. To see those features with weeks of history, switch to **Demo data** on the Profile page, or run with `VITE_DATA_SOURCE=mock`.
 
 ## Data source: real API or simulation
 
