@@ -115,16 +115,24 @@ export function Card({ title, icon: Icon, info, subtitle, actions, onRefresh, re
     };
     const measure = () => {
       const gap = parseFloat(getComputedStyle(head).columnGap) || 0;
-      const icon = (head.querySelector('.card__icon') as HTMLElement | null)?.offsetWidth ?? 0;
-      const refresh =
-        ((head.querySelector('.card__refresh') as HTMLElement | null)?.offsetWidth ?? 0) +
-        ((head.querySelector('.card__expand') as HTMLElement | null)?.offsetWidth ?? 0);
-      // titles may wrap when tight: measure them on one line, as they'd like to be
+      // measure everything at its natural size: titles on one line, and the
+      // controls unstretched (once wrapped they fill their row, and measuring
+      // that would keep the head wrapped after there is room again)
       head.classList.add('is-measuring');
-      const titles = natural(head.querySelector('.card__title-row'));
+      const items = ([...head.children] as HTMLElement[]).filter((k) => k.offsetParent !== null);
+      const need =
+        items.reduce((sum, k) => {
+          const css = getComputedStyle(k);
+          const width = k.classList.contains('card__titles')
+            ? natural(head.querySelector('.card__title-row'))
+            : k === acts
+              ? natural(acts)
+              : k.offsetWidth;
+          // pulls like the refresh button's -6px count; positive margins here are
+          // only the auto ones that push items right (they report the free space)
+          return sum + width + Math.min(0, parseFloat(css.marginLeft) || 0) + Math.min(0, parseFloat(css.marginRight) || 0);
+        }, 0) + gap * Math.max(0, items.length - 1);
       head.classList.remove('is-measuring');
-      const parts = [icon, titles, natural(acts), refresh].filter((w) => w > 0);
-      const need = parts.reduce((a, b) => a + b, 0) + gap * (parts.length - 1);
       setStacked(need > head.clientWidth + 0.5);
     };
     measure();
