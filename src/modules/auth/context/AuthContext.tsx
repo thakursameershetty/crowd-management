@@ -3,7 +3,7 @@ import { clearAsyncCache } from '@/shared/hooks/useAsync';
 import { holdRequests, setAuthToken, setUnauthorizedHandler } from '@/core/api';
 import { authApi } from '../services/auth-api';
 import type { AuthUser } from '@/contracts';
-import { DATA_SOURCE, type DataSource } from '@/core/config';
+import { DATA_SOURCE, switchDataSource, type DataSource } from '@/core/config';
 
 /* One session per data source: a demo token means nothing to the live API (and
    back), and keeping both lets the Profile switch move between them freely. */
@@ -96,6 +96,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // signed out: nothing this account loaded stays in the browser
     clearAsyncCache();
     setSignOutReason(reason ?? null);
+    // a deliberate sign-out from the demo goes back to the live API, so the next
+    // sign-in always starts on real data (an expired session keeps its source)
+    if (!reason && DATA_SOURCE === 'mock') switchDataSource('api');
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
