@@ -77,7 +77,17 @@ export function DashboardPage() {
      - today: who is inside now, per zone (open visits), filling the zone split
        until every zone has reported over the live feed;
      - any day: entries per hour, for the footfall card's peak hour and rate. */
-  const insideNow = useAsync((s) => dashboardApi.entries({ ...curr, pageSize: 10_000, pageNumber: 1 }, s), deps, win, ck('visits'));
+  // only the three fields used here are kept: a busy day is thousands of visits,
+  // and this small form also fits in the browser's storage, so a refresh starts from it
+  const insideNow = useAsync(
+    (s) =>
+      dashboardApi
+        .entries({ ...curr, pageSize: 10_000, pageNumber: 1 }, s)
+        .then((page) => ({ records: page.records.map(({ zoneId, entryUtc, exitUtc }) => ({ zoneId, entryUtc, exitUtc })) })),
+    deps,
+    win,
+    ck('visits'),
+  );
   const entryStats = useMemo(() => {
     const recs = insideNow.data?.records;
     if (!recs?.length) return null;

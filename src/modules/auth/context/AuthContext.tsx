@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { clearAsyncCache } from '@/shared/hooks/useAsync';
 import { holdRequests, setAuthToken, setUnauthorizedHandler } from '@/core/api';
 import { authApi } from '../services/auth-api';
 import type { AuthUser } from '@/contracts';
@@ -92,6 +93,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuthToken(null);
     setToken(null);
     setExpired(false);
+    // signed out: nothing this account loaded stays in the browser
+    clearAsyncCache();
     setSignOutReason(reason ?? null);
   }, []);
 

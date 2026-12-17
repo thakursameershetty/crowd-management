@@ -302,6 +302,14 @@ a, [role='button'], [role='radio'], [role='option'], [role='switch'] { -webkit-t
 .demo-chip::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; }
 @media (hover: hover) { .demo-chip:hover { background: #fde68a; } }
 @media (max-width: 640px) { .demo-chip__more { display: none; } }
+/* saved data from the last visit is on screen while the latest loads */
+.saved-chip {
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 99px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-size: 12px; font-weight: 600; line-height: 1;
+  text-decoration: none; white-space: nowrap; animation: fade-in 0.2s var(--ease) both;
+}
+.saved-chip .spinner { color: var(--primary); }
+@media (hover: hover) { .saved-chip:hover { background: var(--surface-2); } }
 .topbar__menu { display: none; }
 .topbar__titles { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
 .topbar__title, .topbar__subtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -581,6 +589,7 @@ a, [role='button'], [role='radio'], [role='option'], [role='switch'] { -webkit-t
   animation: spin 0.8s linear infinite; display: inline-block;
 }
 .spinner--sm { width: 14px; height: 14px; }
+.spinner--xs { width: 10px; height: 10px; border-width: 1.5px; }
 .spin { animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 /* Skeletons: one light sweep across the whole page (fixed attachment, so every
@@ -2467,6 +2476,9 @@ mark.hl { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1p
 .profile__dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .profile__dot.is-live { background: var(--success); box-shadow: 0 0 0 3px var(--success-50); }
 .profile__dot.is-demo { background: var(--primary); box-shadow: 0 0 0 3px var(--primary-50); }
+.profile__dot.is-off { background: var(--border-strong); box-shadow: 0 0 0 3px var(--surface-3); }
+.profile__pill.is-off { color: var(--muted); background: var(--surface-2); }
+.profile__saved { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: 1; flex-wrap: wrap; }
 .profile__note { margin-top: 14px; font-size: 12px; color: var(--muted); }
 .profile__note--error { color: var(--danger); }
 .profile__reset { margin-top: 8px; font-size: 12px; align-self: flex-start; text-align: left; }

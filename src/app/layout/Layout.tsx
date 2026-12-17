@@ -22,6 +22,7 @@ import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { ErrorState } from '@/shared/ui/StateViews';
 import { DatePicker } from '@/shared/ui/DatePicker';
 import { DATA_SOURCE } from '@/core/config';
+import { useSavedDataUpdating } from '@/shared/hooks/useAsync';
 
 const COLLAPSE_KEY = 'cms.sidebarCollapsed';
 
@@ -78,6 +79,7 @@ export function Layout() {
   const isPerson = useLocation().pathname.startsWith('/entries/person/');
   const noPickers = isProfile || isPerson;
   // alerts are live, not per day: the site picker stays (for "this site only"), the date goes
+  const savedUpdating = useSavedDataUpdating();
   const isAlerts = useLocation().pathname === '/alerts';
   const { unread } = useRealtime();
   // the header's "pocket" shadow shows once the page has scrolled under it
@@ -226,6 +228,19 @@ export function Layout() {
                   aria-label="Demo data is on: simulated, not live. Open Profile to switch to the live API."
                 >
                   <span>Demo<span className="demo-chip__more"> data</span></span>
+                </NavLink>
+              )}
+              {/* saved numbers from the last visit are showing while fresh ones load */}
+              {savedUpdating && (
+                <NavLink
+                  to="/profile"
+                  className="saved-chip"
+                  role="status"
+                  title="Showing the numbers saved from your last visit while the latest ones load. Turn this off in Profile."
+                  aria-label="Showing saved data while the latest loads. Open Profile to change this."
+                >
+                  <span className="spinner spinner--xs" aria-hidden />
+                  <span>Updating<span className="demo-chip__more"> saved data</span></span>
                 </NavLink>
               )}
             </div>

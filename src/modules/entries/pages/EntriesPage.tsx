@@ -186,6 +186,7 @@ export function EntriesPage() {
     needAll && !empty ? (signal) => entriesApi.entries({ siteId, ...win, pageSize: SEARCH_CAP, pageNumber: 1 }, signal) : null,
     [siteId, win, needAll],
     liveTick,
+    `log.all|${siteId}|${win.fromUtc}|${win.toUtc}`,
   );
   const zoneKey = zones.join(), statusKey = statuses.join(), genderKey = genders.join();
   const keep = useCallback(

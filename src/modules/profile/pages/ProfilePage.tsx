@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { hasSession, switchSource, useAuth } from '@/modules/auth';
 import { Card } from '@/shared/ui/Card';
-import { RadioIcon, UsersIcon } from '@/shared/icons/animated';
+import { ClockIcon, RadioIcon, UsersIcon } from '@/shared/icons/animated';
 import { Switch } from '@/shared/ui/Switch';
 import { API_BASE_URL, DATA_SOURCE, DEFAULT_DATA_SOURCE, type DataSource } from '@/core/config';
 import { MOCK_USERS } from '@/core/mock/mock-api';
 import { capitalize } from '@/shared/lib/format';
 import { AlertSettings } from '@/modules/realtime';
 import { formatClockIn, useNow } from '@/shared/hooks/useNow';
+import { clearSavedData, savedDataEnabled, savedDataInfo, setSavedDataEnabled, useSavedDataVersion } from '@/shared/hooks/useAsync';
 
 /* ══ Profile ════════════════════════════════════════════════════════
    Who is signed in, and where the data comes from. The data-source switch
@@ -153,7 +154,83 @@ export function ProfilePage() {
         )}
       </Card>
 
+      <SavedDataSettings />
+
       <AlertSettings />
     </div>
+  );
+}
+
+/** "Show saved data first": the browser keeps the last results, so a refresh
+    shows them at once while the latest load behind them. */
+function SavedDataSettings() {
+  useSavedDataVersion(); // re-read below when the setting or the store changes
+  const now = useNow(30_000);
+  const on = savedDataEnabled();
+  const { count, bytes, oldest } = savedDataInfo();
+  const size = bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  const age = oldest ? Math.round((now - oldest) / 60_000) : null;
+
+  return (
+    <Card
+      title="Faster reloads"
+      subtitle="Show saved data while the latest loads"
+      icon={ClockIcon}
+      className="profile__card"
+      info={{
+        label: 'How do faster reloads work?',
+        content: (
+          <>
+            The live API can take a minute or more to answer. With this on, this browser keeps the last numbers it loaded, so a refresh
+            shows them at once and swaps in the latest as they arrive; an <strong>Updating</strong> pill in the header shows while that
+            happens. Saved data stays only in this browser, is kept for a day, and is deleted when you sign out or turn this off.
+          </>
+        ),
+      }}
+    >
+      <div className="profile__source">
+        <div className="profile__source-text">
+          <p className="profile__source-name">
+            Show saved data first
+            <span className={`profile__pill ${on ? 'is-demo' : 'is-off'}`}>{on ? 'On' : 'Off'}</span>
+          </p>
+          <p className="muted">
+            {on
+              ? 'A refresh shows the last numbers this browser loaded right away, then updates them. Turn off to always wait for the latest.'
+              : 'Every refresh waits for the server before showing anything. Turn on to see the last numbers right away.'}
+          </p>
+        </div>
+        <div className="profile__switch">
+          <Switch checked={on} onChange={setSavedDataEnabled} label={on ? 'On' : 'Off'} />
+        </div>
+      </div>
+
+      {on && (
+        <div className="profile__now">
+          <span className={`profile__dot ${count ? 'is-live' : 'is-off'}`} aria-hidden />
+          <div className="profile__saved">
+            <p>
+              {count ? (
+                <>
+                  <strong>{count}</strong> saved {count === 1 ? 'result' : 'results'}
+                  <span className="muted">
+                    {' '}
+                    · {size}
+                    {age != null && ` · oldest ${age < 1 ? 'just now' : age < 60 ? `${age} min ago` : `${Math.round(age / 60)} h ago`}`}
+                  </span>
+                </>
+              ) : (
+                <span className="muted">Nothing saved yet: open a page and its numbers are kept for next time.</span>
+              )}
+            </p>
+            {count > 0 && (
+              <button type="button" className="link-btn" onClick={clearSavedData}>
+                Clear saved data
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </Card>
   );
 }
