@@ -2,7 +2,7 @@
 
 A single-page dashboard for monitoring venue occupancy, footfall, dwell time, demographics and visitor entry/exit records, with real-time updates over Socket.IO.
 
-**Live demo:** _add deployed URL here_  
+**Live demo:** https://crowd-management-one-mu.vercel.app
 **Test login:** `test@test.com` / `1234567890`
 
 > **Tip for reviewers:** the app runs on the real staging backend. Its simulation keeps only recent data (at the time of writing, from this morning on), so comparisons with yesterday, the 7-day trend and the "usual" pattern in Popular times say plainly that there is no earlier data instead of showing zeros. To see those features with weeks of history, run with `VITE_DATA_SOURCE=mock`.
