@@ -1,12 +1,12 @@
 import { useNow } from '@/shared/hooks/useNow';
 import type { Site } from '@/contracts';
-import { useRealtime } from '@/modules/realtime';
+import { actionIcon, isEntryAction, useRealtime } from '@/modules/realtime';
+import { createElement } from 'react';
 import { capitalize, timeAgo, zoneShortName } from '@/shared/lib/format';
 import { Card } from '@/shared/ui/Card';
 import { Link } from 'react-router-dom';
-import { ActivityIcon, ArrowDownLeftIcon, ArrowUpRightIcon, ChevronRightIcon } from '@/shared/icons/animated';
+import { ActivityIcon, ChevronRightIcon } from '@/shared/icons/animated';
 import { useIconAnimation } from '@/shared/icons/useIconAnimation';
-import { PlayOnMount } from '@/shared/icons/PlayOnMount';
 
 /* More than ever fit: the card's height is set by the layout (see .bento__feed),
    and the list shows as many rows as that height holds, fading out at the end. */
@@ -49,11 +49,13 @@ export function ActivityFeedCard({ site }: { site: Site }) {
       ) : (
         <ul className="activity__list" aria-live="polite">
           {items.map((a) => {
-            const isEntry = a.action === 'entry';
+            // zone entries are entries too (they used to read as "left")
+            const isEntry = isEntryAction(a.action);
             return (
               <li key={a.id} className="activity__item">
-                <span className={`activity__icon ${isEntry ? 'is-entry' : 'is-exit'}`} aria-hidden>
-                  <PlayOnMount icon={isEntry ? ArrowDownLeftIcon : ArrowUpRightIcon} size={16} />
+                {/* the same icon per type as the alerts: door for the venue, square for a zone */}
+                <span className={`activity__icon ${isEntry ? 'is-entry' : 'is-exit'} is-new`} aria-hidden>
+                  {createElement(actionIcon(a.action), { size: 16, strokeWidth: 2 })}
                 </span>
                 <div className="activity__text">
                   <p>

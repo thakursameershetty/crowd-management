@@ -818,10 +818,10 @@ a, [role='button'], [role='radio'], [role='option'], [role='switch'] { -webkit-t
 }
 @media (hover: hover) { .filter-chip:hover { border-color: var(--border-strong); color: var(--text); } }
 .filter-chip.is-on { background: var(--primary-50); border-color: var(--primary-100); color: var(--primary-600); }
-.filter-chip__arrow { font-weight: 700; }
+.filter-chip__arrow { display: inline-grid; place-items: center; }
 .filter-chip__arrow.is-entry { color: var(--success); }
 .filter-chip__arrow.is-exit { color: var(--muted); }
-.filter-chip__arrow.is-crowding { color: #b26a00; font-size: 10px; }
+.filter-chip__arrow.is-crowding { color: #b26a00; }
 @media (max-width: 640px) {
   .alerts-page__search { flex-basis: 100%; }
   .alerts-page__bar .switch { margin-left: auto; }
@@ -3041,6 +3041,11 @@ mark.hl { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1p
   font-size: 9px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; transition: bottom 0.6s var(--ease);
 }
 @media (prefers-reduced-motion: reduce) { .pt__peak-tag { transition: none; } }
+
+/* a new alert's icon pops in (the bell panel) */
+.alert-row__icon.is-new svg, .activity__icon.is-new svg { animation: alert-pop 0.4s var(--ease) both; }
+@keyframes alert-pop { from { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .alert-row__icon.is-new svg, .activity__icon.is-new svg { animation: none; } }
 
 /* ── Popular times, expanded view: every hour as a table ── */
 .pt__table-wrap { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }

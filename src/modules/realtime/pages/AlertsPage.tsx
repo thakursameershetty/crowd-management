@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { createElement, useEffect, useMemo, useState } from 'react';
 import type { AlertEvent } from '@/contracts';
 import { useSite } from '@/modules/sites';
 import { formatNumber } from '@/shared/lib/format';
@@ -12,7 +12,7 @@ import { EmptyState } from '@/shared/ui/StateViews';
 import { Switch } from '@/shared/ui/Switch';
 import { AlertRow } from '../components/AlertRow';
 import { ElsewhereHint } from '../components/ElsewhereHint';
-import { actionGlyph, actionLabel, forSite, isEntryAction } from '../lib/alerts';
+import { actionIcon, actionLabel, forSite, isEntryAction } from '../lib/alerts';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAlertPrefs } from '../lib/alert-prefs';
 import { useRealtime } from '../context/SocketContext';
@@ -124,7 +124,7 @@ export function AlertsPage() {
         {kindsPresent.map((k) => (
           <Chip key={k} pressed={kinds.includes(k)} onClick={() => setKinds((v) => toggle(v, k))}>
             <span className={`filter-chip__arrow ${k === 'crowding' ? 'is-crowding' : isEntryAction(k) ? 'is-entry' : 'is-exit'}`} aria-hidden>
-              {actionGlyph(k)}
+              {createElement(actionIcon(k), { size: 14, strokeWidth: 2.2 })}
             </span>
             {actionLabel(k)}
           </Chip>
