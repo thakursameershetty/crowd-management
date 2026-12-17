@@ -2742,3 +2742,16 @@ mark.hl { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1p
   margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center;
   background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
+
+/* phones: site and date share one row. The site takes the spare width (long
+   names end in "…"); the date keeps its arrows and "Today" but drops the
+   calendar icon and venue clock (the calendar shows the venue time). */
+@media (max-width: 640px) {
+  .topbar__controls { flex-wrap: nowrap; gap: 8px; }
+  .topbar__controls > .sitepicker { flex: 1 1 0; min-width: 0; }
+  .topbar__controls > .datepicker { flex: 0 0 auto; }
+  .topbar .datepicker__trigger { min-width: 0; padding: 0 6px; gap: 4px; }
+  .topbar .datepicker__trigger > .aicon:first-child, .topbar .datepicker__clock { display: none; }
+  .topbar .datepicker__step { width: 28px; }
+  .topbar .datepicker .calendar { left: auto; right: 0; }
+}
