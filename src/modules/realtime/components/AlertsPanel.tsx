@@ -12,6 +12,7 @@ import { Sheet } from '@/shared/ui/Sheet';
 import { Switch } from '@/shared/ui/Switch';
 import { usePopover } from '@/shared/ui/usePopover';
 import { AlertRow } from './AlertRow';
+import { ElsewhereHint } from './ElsewhereHint';
 import { forSite } from '../lib/alerts';
 
 const RING_EVERY_MS = 20_000;
@@ -19,14 +20,17 @@ const RING_EVERY_MS = 20_000;
 const PANEL_LIMIT = 20;
 
 /** The list and the "view all" footer; mounted only while open, so its clock ticks only then. */
-function PanelBody({ siteOnly, onViewAll }: { siteOnly: boolean; onViewAll: () => void }) {
+function PanelBody({ siteOnly, onShowAll, onViewAll }: { siteOnly: boolean; onShowAll: () => void; onViewAll: () => void }) {
   const { attention } = useRealtime();
   const { site } = useSite();
   const now = useNow(10_000);
   const visible = siteOnly ? forSite(attention, site?.siteId) : attention;
 
+  const hint = <ElsewhereHint siteOnly={siteOnly} onShow={onShowAll} />;
   if (!visible.length) {
     return (
+      <>
+      {hint}
       <div className="alerts__empty">
         <span className="alerts__empty-icon" aria-hidden>
           <BellIcon size={20} />
@@ -34,9 +38,12 @@ function PanelBody({ siteOnly, onViewAll }: { siteOnly: boolean; onViewAll: () =
         <p>Nothing needs attention</p>
         <small>Movement in high-security zones and zones filling up fast {siteOnly && site ? `at ${site.name} ` : ''}appear here. Every entry and exit is in the Visitor log.</small>
       </div>
+      </>
     );
   }
   return (
+    <>
+    {hint}
     <ul className="alerts__list">
       {visible.slice(0, PANEL_LIMIT).map((a) => (
         <AlertRow key={a.id} alert={a} now={now} animate showSite={!siteOnly} />
@@ -49,12 +56,13 @@ function PanelBody({ siteOnly, onViewAll }: { siteOnly: boolean; onViewAll: () =
         </li>
       )}
     </ul>
+    </>
   );
 }
 
 /** Bell button with the unread count; opens the latest alerts (popover, or a bottom sheet on phones). */
 export function AlertsPanel() {
-  const { attention, unread, markAllRead, clearAttention } = useRealtime();
+  const { attention, unread, markRead, clearAttention } = useRealtime();
   const navigate = useNavigate();
   const isPhone = useMediaQuery('(max-width: 640px)');
   // separate state for the sheet: it lives in <body>, outside the popover's root
@@ -76,8 +84,9 @@ export function AlertsPanel() {
 
   // whatever is on screen while open counts as read
   useEffect(() => {
-    if (open) markAllRead();
-  }, [open, markAllRead, attention.length]);
+    // only what the panel shows is read: with "This site only", other sites stay unread
+    if (open) markRead(siteOnly ? 'site' : 'all');
+  }, [open, siteOnly, markRead, attention.length]);
 
   const closeAll = () => {
     setSheetOpen(false);
@@ -118,7 +127,7 @@ export function AlertsPanel() {
 
       {isPhone ? (
         <Sheet open={sheetOpen} onClose={() => setSheetOpen(false)} title="Live alerts" headerExtra={siteSwitch} footer={footer} className="alerts__sheet">
-          <PanelBody siteOnly={siteOnly} onViewAll={viewAll} />
+          <PanelBody siteOnly={siteOnly} onShowAll={() => setSiteOnly(false)} onViewAll={viewAll} />
         </Sheet>
       ) : (
         popOpen && (
@@ -127,7 +136,7 @@ export function AlertsPanel() {
               <h3 className="alerts__title">Live alerts</h3>
               {siteSwitch}
             </header>
-            <PanelBody siteOnly={siteOnly} onViewAll={viewAll} />
+            <PanelBody siteOnly={siteOnly} onShowAll={() => setSiteOnly(false)} onViewAll={viewAll} />
             <footer className="alerts__foot">{footer}</footer>
           </div>
         )

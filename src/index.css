@@ -738,6 +738,15 @@ button { -webkit-tap-highlight-color: transparent; }
 .alerts__list { list-style: none; margin: 0; padding: 6px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
 .alerts__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border); }
 .alerts__all { display: inline-flex; align-items: center; gap: 4px; }
+/* "3 new at other sites": hidden by "This site only", so the panel says so */
+.alerts__elsewhere {
+  display: flex; align-items: center; gap: 8px; width: calc(100% - 12px); margin: 6px 6px 0; padding: 8px 10px; border: 0; border-radius: 10px;
+  background: var(--primary-50); color: var(--primary-600); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; text-align: left;
+}
+.alerts__elsewhere:hover { background: var(--primary-100); }
+.alerts__elsewhere-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); flex-shrink: 0; }
+.alerts__elsewhere-cta { margin-left: auto; text-decoration: underline; }
+.alerts__sheet .alerts__elsewhere, .alerts-page .alerts__elsewhere { width: 100%; margin: 0 0 10px; padding: 10px 12px; }
 .alerts__more button {
   width: 100%; padding: 10px; border: 0; border-radius: 10px; background: none; cursor: pointer;
   font: inherit; font-size: 13px; font-weight: 600; color: var(--primary-600);

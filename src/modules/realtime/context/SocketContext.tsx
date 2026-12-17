@@ -26,9 +26,12 @@ interface SocketContextValue {
   alerts: AlertEvent[];
   /** What the bell and the Alerts page show: high-security movement and zones filling up. */
   attention: AlertEvent[];
-  /** Unread attention alerts. */
+  /** Unread attention alerts at the selected site: what the bell counts, and what its panel shows first. */
   unread: number;
-  markAllRead: () => void;
+  /** Unread attention alerts at every other site (hidden while "This site only" is on). */
+  unreadElsewhere: number;
+  /** Marks read what is on screen: the selected site's alerts, or every site's. */
+  markRead: (scope: 'site' | 'all') => void;
   clearAttention: () => void;
   /** Latest occupancy keyed by `${siteId}|${zoneId ?? '*'}`. */
   occupancy: Record<string, OccupancyEvent>;
@@ -121,14 +124,15 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [alerts, setAlerts] = useState<AlertEvent[]>([]);
   const [attention, setAttention] = useState<AlertEvent[]>([]);
   // zone names and security levels, for naming a zone that fills up (the feed only sends ids)
-  const { sites } = useSite();
+  const { sites, site } = useSite();
   const sitesRef = useRef(sites);
   useEffect(() => {
     sitesRef.current = sites;
   }, [sites]);
   const [flow, setFlow] = useState<Record<string, FlowLog>>({});
   const [connectedAt, setConnectedAt] = useState<number | null>(null);
-  const [unread, setUnread] = useState(0);
+  // unread attention alerts per site ('*' = no site in the payload)
+  const [unreadBySite, setUnreadBySite] = useState<Record<string, number>>({});
   const [occupancy, setOccupancy] = useState<Record<string, OccupancyEvent>>({});
 
   useEffect(() => {
@@ -152,7 +156,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
        batch instead of one per event, and no pile-up of stale updates on
        return. The buffer stays bounded: alerts are capped, occupancy keeps
        the latest value per key, and flow drops anything past FLOW_KEEP_MS. */
-    const buf = { alerts: [] as AlertEvent[], attention: [] as AlertEvent[], unread: 0, flow: {} as Record<string, FlowLog>, occupancy: {} as Record<string, OccupancyEvent> };
+    const buf = { alerts: [] as AlertEvent[], attention: [] as AlertEvent[], unread: {} as Record<string, number>, flow: {} as Record<string, FlowLog>, occupancy: {} as Record<string, OccupancyEvent> };
     let timer = 0;
     /* latest count per zone, per site: the server reports one zone at a time */
     const zoneTally: Record<string, Record<string, number>> = {};
@@ -160,18 +164,24 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     const flush = () => {
       timer = 0;
-      if (!buf.alerts.length && !buf.attention.length && !buf.unread && !Object.keys(buf.flow).length && !Object.keys(buf.occupancy).length) return;
+      if (!buf.alerts.length && !buf.attention.length && !Object.keys(buf.unread).length && !Object.keys(buf.flow).length && !Object.keys(buf.occupancy).length) return;
       const { alerts: newAlerts, attention: newAttention, unread: newUnread, flow: newFlow, occupancy: newOcc } = buf;
       buf.alerts = [];
       buf.attention = [];
-      buf.unread = 0;
+      buf.unread = {};
       buf.flow = {};
       buf.occupancy = {};
       const cutoff = Date.now() - FLOW_KEEP_MS;
       // React batches these into a single render
       if (newAlerts.length) setAlerts((prev) => [...newAlerts.reverse(), ...prev].slice(0, MAX_ALERTS));
       if (newAttention.length) setAttention((prev) => [...newAttention.reverse(), ...prev].slice(0, MAX_ALERTS));
-      if (newUnread) setUnread((n) => n + newUnread);
+      if (Object.keys(newUnread).length) {
+        setUnreadBySite((prev) => {
+          const next = { ...prev };
+          for (const [k, n] of Object.entries(newUnread)) next[k] = (next[k] ?? 0) + n;
+          return next;
+        });
+      }
       if (Object.keys(newOcc).length) setOccupancy((prev) => ({ ...prev, ...newOcc }));
       if (Object.keys(newFlow).length) {
         setFlow((prev) => {
@@ -208,7 +218,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       // (it is all in the visitor log and the activity card)
       if (ev.severity === 'high') {
         buf.attention.push({ ...ev, kind: 'movement' });
-        buf.unread++;
+        buf.unread[ev.siteId ?? '*'] = (buf.unread[ev.siteId ?? '*'] ?? 0) + 1;
       }
       // Count entries and exits per site: the REST API has no exit counts, but
       // the brief's alert event fires on every entry and every exit.
@@ -252,7 +262,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
               detail: `${rise.from} → ${rise.to} people in ${rise.minutes} min`,
               raw: null,
             });
-            buf.unread++;
+            buf.unread[z.siteId] = (buf.unread[z.siteId] ?? 0) + 1;
           }
           buf.occupancy[`${z.siteId}|*`] = {
             siteId: z.siteId,
@@ -276,15 +286,28 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     };
   }, [token]);
 
-  const markAllRead = useCallback(() => setUnread(0), []);
+  const siteId = site?.siteId;
+  const markRead = useCallback(
+    (scope: 'site' | 'all') =>
+      setUnreadBySite((prev) => {
+        if (scope === 'all' || !siteId) return Object.keys(prev).length ? {} : prev;
+        if (!prev[siteId] && !prev['*']) return prev;
+        const { [siteId]: _site, ['*']: _none, ...rest } = prev;
+        return rest;
+      }),
+    [siteId],
+  );
+  // alerts without a site belong to every site's view
+  const unread = siteId ? (unreadBySite[siteId] ?? 0) + (unreadBySite['*'] ?? 0) : Object.values(unreadBySite).reduce((a, b) => a + b, 0);
+  const unreadElsewhere = Object.entries(unreadBySite).reduce((sum, [k, n]) => (k === siteId || k === '*' ? sum : sum + n), 0);
   // clears the attention list only: the activity card and live counts keep the full feed
   const clearAttention = useCallback(() => {
     setAttention([]);
-    setUnread(0);
+    setUnreadBySite({});
   }, []);
 
   return (
-    <SocketContext.Provider value={{ status, alerts, attention, unread, markAllRead, clearAttention, occupancy, flow, connectedAt }}>
+    <SocketContext.Provider value={{ status, alerts, attention, unread, unreadElsewhere, markRead, clearAttention, occupancy, flow, connectedAt }}>
       {children}
     </SocketContext.Provider>
   );

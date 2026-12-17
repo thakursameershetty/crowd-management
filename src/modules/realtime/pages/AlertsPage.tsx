@@ -11,6 +11,7 @@ import { Select } from '@/shared/ui/Select';
 import { EmptyState } from '@/shared/ui/StateViews';
 import { Switch } from '@/shared/ui/Switch';
 import { AlertRow } from '../components/AlertRow';
+import { ElsewhereHint } from '../components/ElsewhereHint';
 import { actionGlyph, actionLabel, forSite, isEntryAction } from '../lib/alerts';
 import { useNavigate } from 'react-router-dom';
 import { useRealtime } from '../context/SocketContext';
@@ -39,7 +40,7 @@ function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () =>
 
 /** Every alert received since the app was opened: search, filter by time, type, zone level and site. */
 export function AlertsPage() {
-  const { attention: alerts, markAllRead, clearAttention, status } = useRealtime();
+  const { attention: alerts, markRead, clearAttention, status } = useRealtime();
   const navigate = useNavigate();
   const { site } = useSite();
   const now = useNow(10_000);
@@ -49,10 +50,11 @@ export function AlertsPage() {
   const [siteOnly, setSiteOnly] = useState(true);
   const [limit, setLimit] = useState(PAGE);
 
-  // this page shows everything, so nothing stays unread while it is open
+  // what the page shows counts as read; with "This site only", other sites stay unread
   useEffect(() => {
-    markAllRead();
-  }, [alerts.length, markAllRead]);
+    markRead(siteOnly ? 'site' : 'all');
+  }, [alerts.length, siteOnly, markRead]);
+
 
   // the alert types present (entry, exit, zone-exit…), entries first
   const kindsPresent = useMemo(
@@ -110,6 +112,8 @@ export function AlertsPage() {
         <Select<Window> label="Time" size="sm" value={win} onChange={setWin} options={WINDOWS.map(({ value, label }) => ({ value, label }))} align="end" />
         <Switch checked={siteOnly} onChange={setSiteOnly} label="This site only" />
       </div>
+
+      <ElsewhereHint siteOnly={siteOnly} onShow={() => setSiteOnly(false)} />
 
       <div className="alerts-page__chips" role="group" aria-label="Filter alerts">
         {kindsPresent.map((k) => (
