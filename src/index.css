@@ -909,6 +909,9 @@ button { -webkit-tap-highlight-color: transparent; }
   /* 16px text: anything smaller makes iOS zoom the page when a field is tapped */
   .login .input { font-size: 16px; }
   .sidebar { position: fixed; left: 0; top: 0; z-index: 50; transform: translateX(-100%); transition: transform 0.25s var(--ease); box-shadow: var(--shadow-pop); }
+  /* the drawer must fit what the phone actually shows: 100vh counts the area behind
+     the browser's own toolbars, which hid the account card (profile, log out) */
+  .sidebar { height: 100vh; height: 100dvh; overflow-y: auto; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   .shell--nav-open .sidebar { transform: none; }
   /* phones: a full-width drawer; "collapsed" never applies here (see Layout) */
   .sidebar__toggle { display: none; }
