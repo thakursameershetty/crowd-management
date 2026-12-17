@@ -7,6 +7,7 @@ import type { AlertEvent, FlowLog, OccupancyEvent, ZoneCount } from '@/contracts
 import { useAuth } from '@/modules/auth';
 import { useSite } from '@/modules/sites';
 import { createCrowdingDetector } from '../lib/crowding';
+import { getAlertPrefs, SENSITIVITY, subscribeAlertPrefs, useAlertPrefs, wantsAlert } from '../lib/alert-prefs';
 
 /*
  * Real-time feed (brief §6). Events: `alert` and `live_occupancy`.
@@ -160,7 +161,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     let timer = 0;
     /* latest count per zone, per site: the server reports one zone at a time */
     const zoneTally: Record<string, Record<string, number>> = {};
-    const crowding = createCrowdingDetector();
+    const crowding = createCrowdingDetector(() => SENSITIVITY[getAlertPrefs().sensitivity]);
 
     const flush = () => {
       timer = 0;
@@ -214,10 +215,11 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       const ev = toAlert(data);
       buf.alerts.push(ev);
       if (buf.alerts.length > MAX_ALERTS) buf.alerts.splice(0, buf.alerts.length - MAX_ALERTS);
-      // only movement in a high-security zone needs attention; the rest is routine
-      // (it is all in the visitor log and the activity card)
-      if (ev.severity === 'high') {
-        buf.attention.push({ ...ev, kind: 'movement' });
+      // only movement the user asked about (high-security zones by default) needs
+      // attention; the rest is routine (it is all in the visitor log and activity card)
+      const movement: AlertEvent = { ...ev, kind: 'movement' };
+      if (wantsAlert(getAlertPrefs(), movement)) {
+        buf.attention.push(movement);
         buf.unread[ev.siteId ?? '*'] = (buf.unread[ev.siteId ?? '*'] ?? 0) + 1;
       }
       // Count entries and exits per site: the REST API has no exit counts, but
@@ -250,7 +252,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           if (rise) {
             const site = sitesRef.current.find((s) => s.siteId === z.siteId);
             const zone = site?.zones.find((x) => x.zoneId === z.zoneId);
-            buf.attention.push({
+            const warning: AlertEvent = {
               id: `crowding-${z.siteId}-${z.zoneId}-${now}`,
               receivedAt: now,
               action: 'crowding',
@@ -261,8 +263,11 @@ export function SocketProvider({ children }: { children: ReactNode }) {
               severity: zone?.securityLevel ?? 'medium',
               detail: `${rise.from} → ${rise.to} people in ${rise.minutes} min`,
               raw: null,
-            });
-            buf.unread[z.siteId] = (buf.unread[z.siteId] ?? 0) + 1;
+            };
+            if (wantsAlert(getAlertPrefs(), warning)) {
+              buf.attention.push(warning);
+              buf.unread[z.siteId] = (buf.unread[z.siteId] ?? 0) + 1;
+            }
           }
           buf.occupancy[`${z.siteId}|*`] = {
             siteId: z.siteId,
@@ -286,6 +291,17 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     };
   }, [token]);
 
+  // new settings apply at once: drop what the user no longer wants, and start the count afresh
+  useEffect(
+    () =>
+      subscribeAlertPrefs(() => {
+        const prefs = getAlertPrefs();
+        setAttention((prev) => prev.filter((a) => wantsAlert(prefs, a)));
+        setUnreadBySite({});
+      }),
+    [],
+  );
+
   const siteId = site?.siteId;
   const markRead = useCallback(
     (scope: 'site' | 'all') =>
@@ -297,8 +313,9 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       }),
     [siteId],
   );
-  // alerts without a site belong to every site's view
-  const unread = siteId ? (unreadBySite[siteId] ?? 0) + (unreadBySite['*'] ?? 0) : Object.values(unreadBySite).reduce((a, b) => a + b, 0);
+  // alerts without a site belong to every site's view; "Start with: All sites" counts every site
+  const { siteOnly: countSiteOnly } = useAlertPrefs();
+  const unread = siteId && countSiteOnly ? (unreadBySite[siteId] ?? 0) + (unreadBySite['*'] ?? 0) : Object.values(unreadBySite).reduce((a, b) => a + b, 0);
   const unreadElsewhere = Object.entries(unreadBySite).reduce((sum, [k, n]) => (k === siteId || k === '*' ? sum : sum + n), 0);
   // clears the attention list only: the activity card and live counts keep the full feed
   const clearAttention = useCallback(() => {

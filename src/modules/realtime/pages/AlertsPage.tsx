@@ -13,7 +13,8 @@ import { Switch } from '@/shared/ui/Switch';
 import { AlertRow } from '../components/AlertRow';
 import { ElsewhereHint } from '../components/ElsewhereHint';
 import { actionGlyph, actionLabel, forSite, isEntryAction } from '../lib/alerts';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { useAlertPrefs } from '../lib/alert-prefs';
 import { useRealtime } from '../context/SocketContext';
 
 type Window = '5m' | '15m' | '1h' | 'all';
@@ -47,7 +48,8 @@ export function AlertsPage() {
   const [query, setQuery] = useState('');
   const [win, setWin] = useState<Window>('all');
   const [kinds, setKinds] = useState<string[]>([]);
-  const [siteOnly, setSiteOnly] = useState(true);
+  const prefs = useAlertPrefs();
+  const [siteOnly, setSiteOnly] = useState(prefs.siteOnly);
   const [limit, setLimit] = useState(PAGE);
 
   // what the page shows counts as read; with "This site only", other sites stay unread
@@ -79,6 +81,9 @@ export function AlertsPage() {
     setWin('all');
     setKinds([]);
   };
+
+  // alerts turned off in Profile: there is no Alerts page
+  if (!prefs.enabled) return <Navigate to="/dashboard" replace />;
 
   return (
     <Card

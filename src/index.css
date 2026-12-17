@@ -2819,3 +2819,34 @@ mark.hl { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1p
   .topbar .datepicker__step { width: 28px; }
   .topbar .datepicker .calendar { left: auto; right: 0; }
 }
+
+/* ══ Notification settings (modules/realtime/components/AlertSettings.tsx) ══ */
+.profile__card--wide { grid-column: 1 / -1; }
+.pref { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px dashed var(--border); }
+.profile__card--wide .card__head + .pref { border-top: 0; padding-top: 0; }
+.pref__text { min-width: 0; }
+.pref__title { font-size: 14px; font-weight: 600; }
+.pref__about { margin-top: 2px; font-size: 12px; color: var(--muted); }
+.pref__control { flex-shrink: 0; }
+/* the switch's own label is the setting's title: keep it for screen readers only */
+.pref__control .switch__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pref.is-disabled .pref__text { opacity: 0.5; }
+.pref.is-disabled .pref__control { opacity: 0.5; pointer-events: none; }
+.prefs__group { margin: 4px 0 0; padding: 0; border: 0; min-width: 0; }
+.prefs__legend { padding: 0; margin: 14px 0 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.prefs__legend--gap { margin-top: 22px; }
+.prefs__warn { margin: 4px 0 6px; padding: 8px 10px; border-radius: 10px; background: #fff4e0; color: #8a5300; font-size: 12px; }
+.prefs__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12px; }
+@media (max-width: 640px) {
+  .pref { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .pref:has(.switch) { flex-direction: row; align-items: center; }
+}
+
+/* phones: an avatar beside the bell opens Profile and settings */
+.topbar__alerts { gap: 8px; }
+.topbar__me {
+  display: none; width: 40px; height: 40px; border-radius: 12px; place-items: center; flex-shrink: 0; text-decoration: none;
+  border: 1px solid var(--border); background: linear-gradient(145deg, #e0e6ff, #f6d9e6); color: var(--primary-600); font-weight: 700;
+}
+.topbar__me.active { box-shadow: 0 0 0 3px var(--primary-100); }
+@media (max-width: 900px) { .topbar__me { display: grid; } }

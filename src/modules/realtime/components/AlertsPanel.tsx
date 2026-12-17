@@ -14,6 +14,7 @@ import { usePopover } from '@/shared/ui/usePopover';
 import { AlertRow } from './AlertRow';
 import { ElsewhereHint } from './ElsewhereHint';
 import { forSite } from '../lib/alerts';
+import { useAlertPrefs } from '../lib/alert-prefs';
 
 const RING_EVERY_MS = 20_000;
 /** The panel shows the newest few; the Alerts page has the rest, with search and filters. */
@@ -69,7 +70,14 @@ export function AlertsPanel() {
   const { open: popOpen, setOpen: setPopOpen, close: closePop, rootRef } = usePopover();
   const [sheetOpen, setSheetOpen] = useState(false);
   const open = isPhone ? sheetOpen : popOpen;
-  const [siteOnly, setSiteOnly] = useState(true);
+  const prefs = useAlertPrefs();
+  // starts where the user's settings say; follows them if they change
+  const [siteOnly, setSiteOnly] = useState(prefs.siteOnly);
+  const [prefSiteOnly, setPrefSiteOnly] = useState(prefs.siteOnly);
+  if (prefSiteOnly !== prefs.siteOnly) {
+    setPrefSiteOnly(prefs.siteOnly);
+    setSiteOnly(prefs.siteOnly);
+  }
   const bell = useIconAnimation();
   const ringBell = bell.start;
   const lastRing = useRef(0);
@@ -77,10 +85,10 @@ export function AlertsPanel() {
   // Ring the bell when new alerts arrive, at most every RING_EVERY_MS, so a
   // busy venue doesn't leave it swinging constantly.
   useEffect(() => {
-    if (!unread || open || !shouldAnimate() || Date.now() - lastRing.current < RING_EVERY_MS) return;
+    if (!unread || open || !prefs.ring || !shouldAnimate() || Date.now() - lastRing.current < RING_EVERY_MS) return;
     lastRing.current = Date.now();
     ringBell();
-  }, [unread, open, ringBell]);
+  }, [unread, open, prefs.ring, ringBell]);
 
   // whatever is on screen while open counts as read
   useEffect(() => {
@@ -109,6 +117,9 @@ export function AlertsPanel() {
       </button>
     </>
   );
+
+  // alerts turned off in Profile: no bell at all
+  if (!prefs.enabled) return null;
 
   return (
     <div className="alerts" ref={rootRef}>

@@ -5,7 +5,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/modules/auth';
 import { SitePicker, useSite } from '@/modules/sites';
 import { formatDayLabel } from '@/shared/lib/format';
-import { AlertsPanel, useRealtime } from '@/modules/realtime';
+import { AlertsPanel, useAlertPrefs, useRealtime } from '@/modules/realtime';
 import {
   BellIcon,
   BookTextIcon,
@@ -79,6 +79,9 @@ export function Layout() {
   // alerts are live, not per day: the site picker stays (for "this site only"), the date goes
   const isAlerts = useLocation().pathname === '/alerts';
   const { unread } = useRealtime();
+  // alerts can be turned off in Profile: then there is no Alerts page to link to
+  const { enabled: alertsOn } = useAlertPrefs();
+  const nav = alertsOn ? NAV : NAV.filter((n) => n.to !== '/alerts');
   const { sites, site, date, setDate, today, loading, error, reload } = useSite();
   const { pathname } = useLocation();
   const [navOpen, setNavOpen] = useState(false);
@@ -157,7 +160,7 @@ export function Layout() {
           <span>Monitor</span>
         </p>
         <nav>
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <NavItem key={n.to} {...n} collapsed={collapsed} onNavigate={() => setNavOpen(false)} badge={n.to === '/alerts' ? unread : undefined} />
           ))}
         </nav>
@@ -207,6 +210,10 @@ export function Layout() {
           {/* the bell keeps the top-right corner; on phones the pickers wrap below the title */}
           <div className="topbar__alerts">
             <AlertsPanel />
+            {/* phones: profile and settings one tap away (on larger screens the sidebar's account card does this) */}
+            <NavLink to="/profile" className="topbar__me" aria-label="Profile and settings" title="Profile and settings">
+              {(user?.name || user?.email || '?')[0].toUpperCase()}
+            </NavLink>
           </div>
           {!noPickers && site && (
             <div className="topbar__controls">

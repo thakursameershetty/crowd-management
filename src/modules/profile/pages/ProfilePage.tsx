@@ -6,6 +6,7 @@ import { Switch } from '@/shared/ui/Switch';
 import { API_BASE_URL, DATA_SOURCE, DEFAULT_DATA_SOURCE, switchDataSource, type DataSource } from '@/core/config';
 import { MOCK_PASSWORD, MOCK_USERS, mockApi } from '@/core/mock/mock-api';
 import { capitalize } from '@/shared/lib/format';
+import { AlertSettings } from '@/modules/realtime';
 import { formatClockIn, useNow } from '@/shared/hooks/useNow';
 
 /* ══ Profile ════════════════════════════════════════════════════════
@@ -156,6 +157,8 @@ export function ProfilePage() {
           </button>
         )}
       </Card>
+
+      <AlertSettings />
     </div>
   );
 }
