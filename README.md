@@ -29,15 +29,17 @@ The UI code doesn't change between the two; only `src/core/api/gateway.ts` and t
 | Screen | What it does |
 |---|---|
 | **Login** | Email/password with validation, a show/hide password toggle and inline errors. Redirects to the page originally requested. |
-| **Overview** | Live Occupancy, Footfall and Avg Dwell Time cards, each with a % change vs the previous day. An hourly occupancy chart overlays the previous day. Male-vs-female time series and a gender-split donut. |
-| **Crowd Entries** | Paginated visit table (name, gender, zone, entry, exit, dwell, *Inside/Exited* status) with page-size control. |
-| **Real-time** | Socket.IO `live_occupancy` updates the occupancy card live. `alert` events feed a notification panel with severity badges and an unread count. |
+| **Overview** | Live occupancy (with In / Out / Net over the last 5 minutes and the split by security zone), Footfall with a 7-day trend, and Dwell time with the spread of visit lengths, each compared with the same time yesterday. Occupancy over time (vs yesterday or last week), Popular times (clock or bars, with an hour table in the expanded view), Gender mix (the demographics), and a Live activity feed. Most cards open in a larger full view. |
+| **Visitor log** | Summary cards, then every visit as a paginated **list** (name, gender, zone, entry, exit, duration, *Inside/Exited* status) or a **timeline** (a row per person, a bar per visit). Search, filters (time of day, zone, status, gender), CSV/Excel export, visit details and a per-person history page. Search and filters stay pinned while scrolling. |
+| **Alerts** | High-security movement and zones filling up fast (by default +10 people and +30% within 10 minutes), with search, a time window and type filters. A bell with an unread count opens a panel from any page. |
+| **Profile** | Account and session, the live API / demo data switch, the *Faster reloads* setting and alert preferences. |
 
 Applies across the app:
 - **Site selector and date picker** drive every view. "Today" is computed in the **site's timezone** (from `/api/sites`), not the browser's, so day boundaries match the backend.
 - **Fair comparisons:** when viewing today (a partial day), values are compared with the *same elapsed time yesterday*, not all of yesterday.
-- **Auth:** route guard, JWT attached to every request, automatic sign-out on any `401` or when the token expires (about 1 h). Tokens are never logged.
-- **Resilience:** every widget loads independently with its own skeleton, error and retry, and empty states. In-flight requests are aborted when filters change.
+- **Auth:** route guard and a JWT on every request. In the session's last 5 minutes a banner offers *Stay signed in*. When the session ends (a `401`, or a `403` about the token), requests are held, a sign-in dialog covers the page, and the held requests are re-sent with the new token, so no view or filter is lost. Tokens are never logged.
+- **Resilience:** every widget loads independently with its own skeleton, error and retry, and empty states. In-flight requests are aborted when the site or date changes.
+- **Saved data:** the last result of each request is kept in memory and in the browser, so a reload shows it at once while the latest loads (an *Updating saved data* pill shows meanwhile). Kept per account and data source for a day, wiped on sign-out; Profile → *Faster reloads* turns it off.
 - **Performance:** route-level code splitting, so the chart library loads only after login. The current value and the comparison value are fetched separately, so headline numbers appear as soon as they arrive.
 - **Responsive:** desktop-first layout that collapses to a drawer navigation on small screens. Uses semantic HTML, labelled controls and visible focus.
 
@@ -83,7 +85,7 @@ src/
     sites/      site list, selected site and date
     realtime/   Socket.IO feed, live occupancy, alerts panel
     dashboard/  Overview page and its cards and charts
-    entries/    Crowd Entries log, person page, filters, export
+    entries/    Visitor log (list and timeline), person page, filters, export
     profile/    profile and data-source switch
 ```
 
@@ -93,11 +95,11 @@ src/
 |---|---|
 | `POST /api/auth/login` | Sign in and get a JWT |
 | `GET /api/sites` | Site list, timezone and zones (supplies the `siteId` every analytics call needs) |
-| `POST /api/analytics/footfall` | Footfall card (current and previous period) |
+| `POST /api/analytics/footfall` | Footfall card (current and previous period) and its 7-day trend |
 | `POST /api/analytics/dwell` | Avg dwell card |
-| `POST /api/analytics/occupancy` | Occupancy chart and occupancy card fallback |
-| `POST /api/analytics/demographics` | Demographics line chart and donut |
-| `POST /api/analytics/entry-exit` | Crowd Entries table (`pageNumber` starts at 1) |
+| `POST /api/analytics/occupancy` | Occupancy chart, Popular times and the occupancy card fallback |
+| `POST /api/analytics/demographics` | Gender mix card |
+| `POST /api/analytics/entry-exit` | Visitor log (`pageNumber` starts at 1), visit-length spread, zone split until the live feed connects |
 | Socket.IO `alert`, `live_occupancy` | Real-time alerts and live occupancy |
 
 ## Assumptions & notes
@@ -105,8 +107,8 @@ src/
 - **Socket payloads aren't documented** in Swagger. The client reads them defensively: it looks for common field names such as `siteId`, `zoneName`, `severity`, `action`, `occupancy` and `count`, and falls back gracefully. If a site-level occupancy event isn't sent, live occupancy is the sum of the latest per-zone counts. The socket connects to the API host with the JWT in the handshake `auth`.
 - **Live Occupancy** shows the socket value when one is available. Otherwise it shows the API's latest hourly average occupancy for the selected day.
 - **Occupancy/demographics buckets** that the API returns outside the selected day (it rounds the window to whole hours) are filtered out.
-- **No fixed polling:** live data comes over the socket. While viewing today, incoming alerts trigger a throttled refresh of the analytics (at most every 30 s). A manual **Refresh** button is also available.
-- **Backend latency:** some staging endpoints are slow (20–60 s under load). Each widget renders independently, so the rest of the page isn't blocked. Requests time out after 60 s and show a message with a **Retry** button instead of spinning forever.
+- **No fixed polling:** live data comes over the socket. While viewing today, incoming alerts trigger a quiet refresh of the analytics, at most every 30 s on the Overview and every 15 s on the Visitor log. Each card also has a **Refresh** button.
+- **Backend latency:** some staging endpoints are slow (20–60 s under load). Each widget renders independently, so the rest of the page isn't blocked, and saved data covers reloads. Requests time out after 60 s and show a message with a **Retry** button instead of spinning forever; there is no automatic retry.
 - The Figma prototype wasn't accessible to me, so the visual design follows the brief's layout rather than the prototype's exact styling (the brief lists pixel-perfect styling as out of scope).
 
 ## Deployment
