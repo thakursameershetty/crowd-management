@@ -1,16 +1,16 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { Site } from '@/contracts';
 import { gmtOffset } from '@/shared/lib/format';
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, MapPinIcon } from '@/shared/icons/animated';
+import { ChevronDownIcon, MapPinIcon } from '@/shared/icons/animated';
+import { Check, ChevronRight } from 'lucide-react';
 import { triggerAll, useIconAnimation } from '@/shared/icons/useIconAnimation';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { Sheet } from '@/shared/ui/Sheet';
 import { usePopover } from '@/shared/ui/usePopover';
 import { useSite } from '../context/SiteContext';
+import { venueOf } from '../lib/venue';
+import { createElement } from 'react';
 
-/** One colour per site, by its place in the list, so each venue is easy to tell apart at a glance. */
-const TONES = ['blue', 'orange', 'teal', 'violet', 'rose', 'slate'] as const;
-const toneOf = (sites: Site[], siteId: string) => TONES[Math.max(0, sites.findIndex((s) => s.siteId === siteId)) % TONES.length];
 
 /** The site list as cards: the current site is ticked, every other one shows a chevron. */
 function SiteList({ sites, value, onPick }: { sites: Site[]; value: string; onPick: (siteId: string) => void }) {
@@ -30,6 +30,8 @@ function SiteList({ sites, value, onPick }: { sites: Site[]; value: string; onPi
     <ul ref={listRef} className="site-list" onKeyDown={onKey} aria-label="Sites">
       {sites.map((s) => {
         const current = s.siteId === value;
+        // an icon for the kind of place (mall, airport, station…), its colour by kind too
+        const venue = venueOf(s.name);
         return (
           <li key={s.siteId}>
             <button
@@ -40,17 +42,20 @@ function SiteList({ sites, value, onPick }: { sites: Site[]; value: string; onPi
               // focus lands on the current site when the list opens
               autoFocus={current}
             >
-              <span className={`site-card__avatar site-card__avatar--${toneOf(sites, s.siteId)}`} aria-hidden>
-                {s.name[0]}
+              <span className={`site-card__avatar site-card__avatar--${venue.kind}`} aria-hidden>
+                {createElement(venue.icon, { size: 22, strokeWidth: 1.75 })}
               </span>
               <span className="site-card__text">
                 <strong>{s.name}</strong>
                 <small>
-                  {s.city}, {s.country} · {gmtOffset(s.timezone)}
+                  {venue.label} · {s.city}, {s.country}
+                  {/* phones: no room for the offset, so it isn't cut off mid-word */}
+                  <span className="site-card__tz"> · {gmtOffset(s.timezone)}</span>
                 </small>
               </span>
               <span className="site-card__end" aria-hidden>
-                {current ? <CheckIcon size={16} /> : <ChevronRightIcon size={16} />}
+                {/* plain icons, drawn centred in their 24px box: a bold tick for the current site */}
+                {current ? <Check size={16} strokeWidth={3} /> : <ChevronRight size={16} strokeWidth={2.25} />}
               </span>
             </button>
           </li>

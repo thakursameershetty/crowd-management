@@ -2761,12 +2761,12 @@ mark.hl { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1p
   flex-shrink: 0; width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center;
   color: #fff; font-size: 18px; font-weight: 700;
 }
-.site-card__avatar--blue { background: #2f4db3; }
-.site-card__avatar--orange { background: #e0643a; }
-.site-card__avatar--teal { background: #3b9b84; }
-.site-card__avatar--violet { background: #7353e0; }
-.site-card__avatar--rose { background: #d6477a; }
-.site-card__avatar--slate { background: #55627a; }
+/* a colour per kind of place, so the same kind always looks the same */
+.site-card__avatar--mall { background: #e0643a; }
+.site-card__avatar--airport { background: #2f4db3; }
+.site-card__avatar--station { background: #7353e0; }
+.site-card__avatar--resort { background: #3b9b84; }
+.site-card__avatar--venue { background: #55627a; }
 .site-card__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .site-card__text strong, .site-card__text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .site-card__text strong { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
@@ -2776,6 +2776,9 @@ mark.hl { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1p
   border: 1px solid var(--border); color: var(--muted);
 }
 .site-card.is-current .site-card__end { border-color: var(--primary); background: var(--primary); color: #fff; }
+/* the icon as a block, so it sits in the exact centre (not on the text baseline) */
+.site-card__end svg { display: block; }
+@media (max-width: 640px) { .site-card__tz { display: none; } }
 /* larger screens: the same list, tighter, in a popover */
 .sitepicker__panel { width: 360px; max-width: calc(100vw - 32px); padding: 8px; }
 .sitepicker__head {
