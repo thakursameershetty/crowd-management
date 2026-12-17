@@ -1,23 +1,7 @@
-import { useId, type ReactNode } from 'react';
-import { BellIcon } from '@/shared/icons/animated';
-import { Card } from '@/shared/ui/Card';
+import { Pref, SettingsSection } from '@/shared/ui/Pref';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { Switch } from '@/shared/ui/Switch';
 import { resetAlertPrefs, SENSITIVITY, setAlertPrefs, useAlertPrefs, type Sensitivity } from '../lib/alert-prefs';
-
-/** A setting: title and explanation on the left, its control on the right. */
-function Pref({ title, about, children, disabled }: { title: string; about: ReactNode; children: ReactNode; disabled?: boolean }) {
-  const id = useId();
-  return (
-    <div className={`pref ${disabled ? 'is-disabled' : ''}`} role="group" aria-labelledby={id}>
-      <div className="pref__text">
-        <p id={id} className="pref__title">{title}</p>
-        <p className="pref__about">{about}</p>
-      </div>
-      <div className="pref__control">{children}</div>
-    </div>
-  );
-}
 
 /** The Profile page's notification settings: on/off, what counts, how sensitive, and where. */
 export function AlertSettings() {
@@ -27,7 +11,7 @@ export function AlertSettings() {
   const t = SENSITIVITY[prefs.sensitivity];
 
   return (
-    <Card title="Notifications" subtitle="What the bell tells you about" icon={BellIcon} className="profile__card profile__card--wide">
+    <SettingsSection id="notifications" title="Notifications" subtitle="What the bell tells you about, and how">
       <Pref title="Alerts" about={off ? 'Off: no bell and no Alerts page. Every entry and exit is still in the Visitor log.' : 'The bell, its count and the Alerts page.'}>
         <Switch checked={prefs.enabled} onChange={(enabled) => setAlertPrefs({ enabled })} label="Alerts" />
       </Pref>
@@ -86,6 +70,6 @@ export function AlertSettings() {
           Reset to defaults
         </button>
       </div>
-    </Card>
+    </SettingsSection>
   );
 }

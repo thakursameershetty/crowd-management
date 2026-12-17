@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { hasSession, switchSource, useAuth } from '@/modules/auth';
-import { Card } from '@/shared/ui/Card';
-import { ClockIcon, RadioIcon, UsersIcon } from '@/shared/icons/animated';
 import { Switch } from '@/shared/ui/Switch';
+import { SegmentedControl } from '@/shared/ui/SegmentedControl';
+import { Pref, SettingsSection } from '@/shared/ui/Pref';
 import { API_BASE_URL, DATA_SOURCE, DEFAULT_DATA_SOURCE, type DataSource } from '@/core/config';
 import { MOCK_USERS } from '@/core/mock/mock-api';
 import { capitalize } from '@/shared/lib/format';
@@ -11,9 +11,9 @@ import { formatClockIn, useNow } from '@/shared/hooks/useNow';
 import { clearSavedData, savedDataEnabled, savedDataInfo, setSavedDataEnabled, useSavedDataVersion } from '@/shared/hooks/useAsync';
 
 /* ══ Profile ════════════════════════════════════════════════════════
-   Who is signed in, and where the data comes from. The data-source switch
-   flips between the live Kloudspot API and the in-browser demo data; the
-   choice is kept in this browser and the app reloads onto it. */
+   One settings page: who is signed in at the top, then the settings as one
+   surface of rows (what it does on the left, its control on the right), in
+   sections. On wide screens a list of the sections sits beside them. */
 
 const SOURCES: Record<DataSource, { name: string; about: string }> = {
   api: {
@@ -26,22 +26,103 @@ const SOURCES: Record<DataSource, { name: string; about: string }> = {
   },
 };
 
+const SECTIONS = [
+  { id: 'data', label: 'Data' },
+  { id: 'notifications', label: 'Notifications' },
+];
+
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export function ProfilePage() {
   const { user, logout } = useAuth();
   const now = useNow(30_000);
+  const minsLeft = user?.exp ? Math.max(0, Math.round((user.exp * 1000 - now) / 60_000)) : null;
+  const initial = (user?.name || user?.email || '?')[0].toUpperCase();
+  const usingDemo = DATA_SOURCE === 'mock';
+  const active = useActiveSection();
+
+  return (
+    <div className="settings">
+      <header className="settings__hero">
+        <span className="settings__avatar" aria-hidden>
+          {initial}
+        </span>
+        <div className="settings__who">
+          <div className="settings__name-row">
+            <h2 className="settings__name">{user?.name || 'User'}</h2>
+            {user?.role && <span className="chip chip--static">{capitalize(user.role)}</span>}
+          </div>
+          <p className="settings__email">{user?.email}</p>
+          <p className="settings__meta">
+            <span className={`settings__source ${usingDemo ? 'is-demo' : 'is-live'}`}>
+              <span className="settings__source-dot" aria-hidden />
+              {SOURCES[DATA_SOURCE].name}
+            </span>
+            {user?.exp && (
+              <span>
+                Session ends {formatClockIn(user.exp * 1000, tz)}
+                <span className="muted"> · {minsLeft! < 60 ? `in ${minsLeft} min` : `in ${Math.round(minsLeft! / 60)} h`}</span>
+              </span>
+            )}
+          </p>
+        </div>
+        <button type="button" className="btn btn--ghost btn--sm settings__signout" onClick={() => logout()}>
+          Sign out
+        </button>
+      </header>
+
+      <div className="settings__body">
+        <nav className="settings__nav" aria-label="Settings sections">
+          {SECTIONS.map((s) => (
+            <a key={s.id} href={`#${s.id}`} className={active === s.id ? 'is-active' : undefined} aria-current={active === s.id ? 'true' : undefined}>
+              {s.label}
+            </a>
+          ))}
+        </nav>
+
+        <div className="settings__panel">
+          <SettingsSection id="data" title="Data" subtitle="Where the numbers come from, and how they load">
+            <DataSourcePref />
+            <SavedDataPrefs />
+          </SettingsSection>
+          <AlertSettings />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Which section is in view, for the list beside them. */
+function useActiveSection() {
+  const [active, setActive] = useState(SECTIONS[0].id);
+  useEffect(() => {
+    const els = SECTIONS.map((s) => document.getElementById(s.id)).filter(Boolean) as HTMLElement[];
+    const io = new IntersectionObserver(
+      (entries) => {
+        const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (top) setActive(top.target.id);
+      },
+      // a section counts as current while it crosses the upper part of the screen
+      { rootMargin: '-30% 0px -60% 0px' },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+  return active;
+}
+
+/** Live API or demo data. Switching reloads the app onto the other source. */
+function DataSourcePref() {
+  const { user } = useAuth();
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const usingDemo = DATA_SOURCE === 'mock';
   const other: DataSource = usingDemo ? 'api' : 'mock';
   // a demo session can be made on the spot for the demo's own accounts
   const demoAccount = MOCK_USERS.find((u) => u.email === user?.email?.toLowerCase());
   const needsSignIn = other === 'api' ? !hasSession('api') : !hasSession('mock') && !demoAccount;
 
-  const change = async (toDemo: boolean) => {
-    const next: DataSource = toDemo ? 'mock' : 'api';
+  const change = async (next: DataSource) => {
     if (next === DATA_SOURCE) return;
     setSwitching(true);
     setError(null);
@@ -53,117 +134,66 @@ export function ProfilePage() {
     }
   };
 
-  const minsLeft = user?.exp ? Math.max(0, Math.round((user.exp * 1000 - now) / 60_000)) : null;
-  const initial = (user?.name || user?.email || '?')[0].toUpperCase();
-
   return (
-    <div className="profile">
-      <Card title="Account" subtitle="Who is signed in" icon={UsersIcon} className="profile__card">
-        <div className="profile__who">
-          <span className="profile__avatar" aria-hidden>
-            {initial}
-          </span>
-          <div className="profile__id">
-            <strong>{user?.name || 'User'}</strong>
-            <span>{user?.email}</span>
-          </div>
-          {user?.role && <span className="chip chip--static">{capitalize(user.role)}</span>}
-        </div>
-        <dl className="profile__facts">
-          <div>
-            <dt>Session ends</dt>
-            <dd>
-              {user?.exp ? (
-                <>
-                  {formatClockIn(user.exp * 1000, tz)}{' '}
-                  <span className="muted">· {minsLeft! < 60 ? `in ${minsLeft} min` : `in ${Math.round(minsLeft! / 60)} h`}</span>
-                </>
-              ) : (
-                '—'
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>Signed in to</dt>
-            <dd>{SOURCES[DATA_SOURCE].name}</dd>
-          </div>
-        </dl>
-        <button type="button" className="btn btn--ghost btn--sm profile__signout" onClick={() => logout()}>
-          Sign out
-        </button>
-      </Card>
-
-      <Card
+    <>
+      <Pref
         title="Data source"
-        subtitle="Where the dashboard's numbers come from"
-        icon={RadioIcon}
-        className="profile__card"
-        info={{
-          label: 'What is the data source?',
-          content: (
-            <>
-              <strong>Live API</strong> is the real Kloudspot backend: real visits, a live feed, and history only as far back as the
-              server keeps it. <strong>Demo data</strong> is generated in your browser, with weeks of realistic history, so every chart
-              has something to show. Switching reloads the app; nothing else changes.
-            </>
-          ),
-        }}
+        about={
+          <>
+            <p>{SOURCES[DATA_SOURCE].about}</p>
+            <p className="settings__hint">
+              <span className={`settings__source-dot ${usingDemo ? 'is-demo' : 'is-live'}`} aria-hidden />
+              {usingDemo ? 'Generated in this browser' : `Connected to ${API_BASE_URL.replace(/^https?:\/\//, '')}`}
+            </p>
+          </>
+        }
       >
-        <div className="profile__source">
-          <div className="profile__source-text">
-            <p className="profile__source-name">
-              Demo data
-              <span className={`profile__pill ${usingDemo ? 'is-demo' : 'is-live'}`}>{usingDemo ? 'On' : 'Off'}</span>
-            </p>
-            <p className="muted">{SOURCES.mock.about}</p>
-          </div>
-          <div className="profile__switch">
-            {switching ? <span className="spinner spinner--sm" aria-hidden /> : null}
-            <Switch checked={usingDemo} onChange={change} label={usingDemo ? 'On' : 'Off'} />
-          </div>
+        <div className="settings__control-col">
+          <SegmentedControl<DataSource>
+            label="Data source"
+            size="sm"
+            value={DATA_SOURCE}
+            onChange={change}
+            options={[
+              { value: 'api', label: 'Live API' },
+              { value: 'mock', label: 'Demo data' },
+            ]}
+          />
         </div>
-
-        <div className="profile__now">
-          <span className={`profile__dot ${usingDemo ? 'is-demo' : 'is-live'}`} aria-hidden />
-          <div>
-            <p>
-              Using <strong>{SOURCES[DATA_SOURCE].name}</strong>
-              <span className="muted"> · {usingDemo ? 'generated in this browser' : API_BASE_URL.replace(/^https?:\/\//, '')}</span>
-            </p>
-          </div>
-        </div>
-
-        <p className="profile__note" role="status">
-          {switching
-            ? 'Switching…'
-            : `Switching reloads the app. ${
-                needsSignIn
-                  ? `You'll be asked to sign in to the ${SOURCES[other].name.toLowerCase()}${other === 'mock' ? ' (test@test.com / 1234567890)' : ''}.`
-                  : `You stay signed in, so it's instant.`
-              }`}
-        </p>
-        {error && (
-          <p className="profile__note profile__note--error" role="alert">
-            {error}
-          </p>
+      </Pref>
+      <div className="settings__note" role="status">
+        {switching ? (
+          <>
+            <span className="spinner spinner--xs" aria-hidden /> Switching…
+          </>
+        ) : (
+          `Switching reloads the app. ${
+            needsSignIn
+              ? `You'll be asked to sign in to ${other === 'api' ? 'the live API' : 'the demo data (test@test.com / 1234567890)'}.`
+              : `You stay signed in, so it's instant.`
+          }`
         )}
         {DATA_SOURCE !== DEFAULT_DATA_SOURCE && !switching && (
-          <button type="button" className="link-btn profile__reset" onClick={() => change(DEFAULT_DATA_SOURCE === 'mock')}>
-            Reset to this build's default ({SOURCES[DEFAULT_DATA_SOURCE].name})
-          </button>
+          <>
+            {' '}
+            <button type="button" className="link-btn" onClick={() => change(DEFAULT_DATA_SOURCE)}>
+              Reset to this build's default ({SOURCES[DEFAULT_DATA_SOURCE].name})
+            </button>
+          </>
         )}
-      </Card>
-
-      <SavedDataSettings />
-
-      <AlertSettings />
-    </div>
+      </div>
+      {error && (
+        <p className="settings__note settings__note--error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
   );
 }
 
 /** "Show saved data first": the browser keeps the last results, so a refresh
     shows them at once while the latest load behind them. */
-function SavedDataSettings() {
+function SavedDataPrefs() {
   useSavedDataVersion(); // re-read below when the setting or the store changes
   const now = useNow(30_000);
   const on = savedDataEnabled();
@@ -172,65 +202,33 @@ function SavedDataSettings() {
   const age = oldest ? Math.round((now - oldest) / 60_000) : null;
 
   return (
-    <Card
-      title="Faster reloads"
-      subtitle="Show saved data while the latest loads"
-      icon={ClockIcon}
-      className="profile__card"
-      info={{
-        label: 'How do faster reloads work?',
-        content: (
-          <>
-            The live API can take a minute or more to answer. With this on, this browser keeps the last numbers it loaded, so a refresh
-            shows them at once and swaps in the latest as they arrive; an <strong>Updating</strong> pill in the header shows while that
-            happens. Saved data stays only in this browser, is kept for a day, and is deleted when you sign out or turn this off.
-          </>
-        ),
-      }}
-    >
-      <div className="profile__source">
-        <div className="profile__source-text">
-          <p className="profile__source-name">
-            Show saved data first
-            <span className={`profile__pill ${on ? 'is-demo' : 'is-off'}`}>{on ? 'On' : 'Off'}</span>
-          </p>
-          <p className="muted">
-            {on
-              ? 'A refresh shows the last numbers this browser loaded right away, then updates them. Turn off to always wait for the latest.'
-              : 'Every refresh waits for the server before showing anything. Turn on to see the last numbers right away.'}
-          </p>
-        </div>
-        <div className="profile__switch">
-          <Switch checked={on} onChange={setSavedDataEnabled} label={on ? 'On' : 'Off'} />
-        </div>
-      </div>
-
+    <>
+      <Pref
+        title="Show saved data first"
+        about={
+          on
+            ? 'A refresh shows the last numbers this browser loaded right away, and an Updating pill shows while the latest replace them. Kept for a day, only in this browser, deleted on sign-out.'
+            : 'Every refresh waits for the server before showing anything. Turn on to see the last numbers right away.'
+        }
+      >
+        <Switch checked={on} onChange={setSavedDataEnabled} label="Show saved data first" />
+      </Pref>
       {on && (
-        <div className="profile__now">
-          <span className={`profile__dot ${count ? 'is-live' : 'is-off'}`} aria-hidden />
-          <div className="profile__saved">
-            <p>
-              {count ? (
-                <>
-                  <strong>{count}</strong> saved {count === 1 ? 'result' : 'results'}
-                  <span className="muted">
-                    {' '}
-                    · {size}
-                    {age != null && ` · oldest ${age < 1 ? 'just now' : age < 60 ? `${age} min ago` : `${Math.round(age / 60)} h ago`}`}
-                  </span>
-                </>
-              ) : (
-                <span className="muted">Nothing saved yet: open a page and its numbers are kept for next time.</span>
-              )}
-            </p>
-            {count > 0 && (
-              <button type="button" className="link-btn" onClick={clearSavedData}>
-                Clear saved data
-              </button>
-            )}
-          </div>
-        </div>
+        <Pref
+          title="Saved data"
+          about={
+            count
+              ? `${count} saved ${count === 1 ? 'result' : 'results'} · ${size}${age != null ? ` · oldest ${age < 1 ? 'just now' : age < 60 ? `${age} min ago` : `${Math.round(age / 60)} h ago`}` : ''}`
+              : 'Nothing saved yet: open a page and its numbers are kept for next time.'
+          }
+        >
+          {count > 0 && (
+            <button type="button" className="btn btn--ghost btn--sm" onClick={clearSavedData}>
+              Clear
+            </button>
+          )}
+        </Pref>
       )}
-    </Card>
+    </>
   );
 }
