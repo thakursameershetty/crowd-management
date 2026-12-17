@@ -14,6 +14,9 @@ import { drawClockSkeleton, PopularClock } from './PopularClock';
 import { formatClockIn, useNow } from '@/shared/hooks/useNow';
 import { hapticTick } from '@/shared/lib/pointer';
 import { useCardExpanded } from '@/shared/ui/card-expanded';
+import { switchSource, useAuth } from '@/modules/auth';
+import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
+import { DATA_SOURCE } from '@/core/config';
 
 /* ══ Popular times ═════════════════════════════════════════
    How busy each hour is, against what is USUAL for that weekday.
@@ -261,8 +264,24 @@ export function PopularTimesCard({ site, date, isToday, buckets, loading, error,
           };
         })();
   // beside the dial: a narrow stack; over the bars: a fixed-height strip in place of the headline
-  const hourStack = hourDetail && <HourPanel d={hourDetail} layout="stack" onClear={() => setHover(null)} />;
-  const hourStrip = hourDetail && <HourPanel d={hourDetail} layout="strip" onClear={() => setHover(null)} />;
+  /* The live API keeps only recent data: with no earlier weekdays there is no
+     usual to compare with or to forecast from. Say so, and offer the demo data
+     (weeks of history), switching in place for the demo's own accounts. */
+  const { user } = useAuth();
+  const [switching, setSwitching] = useState(false);
+  const noHistory =
+    !hasHistory && DATA_SOURCE === 'api'
+      ? {
+          text: `No earlier ${WEEKDAY_NAMES[tab]}s to compare with yet`,
+          busy: switching,
+          onTry: () => {
+            setSwitching(true);
+            switchSource('mock', user?.email).catch(() => setSwitching(false));
+          },
+        }
+      : undefined;
+  const hourStack = hourDetail && <HourPanel d={hourDetail} layout="stack" hint={noHistory} onClear={() => setHover(null)} />;
+  const hourStrip = hourDetail && <HourPanel d={hourDetail} layout="strip" hint={noHistory} onClear={() => setHover(null)} />;
 
   /* ── the clock's hub and hand ── */
   const nowAt = isToday && isSameDay && liveBar ? currentIndex + mm / 60 : null;
@@ -522,7 +541,21 @@ const SHORT_VERDICT: Record<Tone, string> = { busy: 'Busier', quiet: 'Quieter', 
  * card never grows: a narrow stack beside the clock (each piece on its own
  * line), and a fixed-height strip over the bars (in place of the headline).
  */
-function HourPanel({ d, layout, onClear }: { d: HourDetail; layout: 'stack' | 'strip'; onClear: () => void }) {
+interface NoHistoryHint {
+  text: string;
+  busy: boolean;
+  onTry: () => void;
+}
+
+function HourPanel({ d, layout, hint, onClear }: { d: HourDetail; layout: 'stack' | 'strip'; hint?: NoHistoryHint; onClear: () => void }) {
+  const hintRow = hint && (
+    <p className="pt__hour-hint">
+      {hint.text} ·{' '}
+      <button type="button" className="pt__hour-link" onClick={hint.onTry} disabled={hint.busy}>
+        {hint.busy ? 'Switching…' : 'Try the demo data'}
+      </button>
+    </p>
+  );
   const tag = <span className="pt__hour-tag">{d.tag}</span>;
   const top = d.top && <span className="pt__hour-top">Busiest</span>;
   const badge = d.badge && (
@@ -563,9 +596,15 @@ function HourPanel({ d, layout, onClear }: { d: HourDetail; layout: 'stack' | 's
         </p>
         {layout === 'strip' && badge}
       </div>
-      <p className="pt__hour-note" title={d.note}>
-        {d.note}
-      </p>
+      {/* over the bars there's one line for it: the hint, when there is one, takes the note's place */}
+      {layout === 'strip' && hintRow ? (
+        hintRow
+      ) : (
+        <p className="pt__hour-note" title={d.note}>
+          {d.note}
+        </p>
+      )}
+      {layout === 'stack' && hintRow}
     </section>
   );
 }
@@ -575,6 +614,8 @@ function HourPanel({ d, layout, onClear }: { d: HourDetail; layout: 'stack' | 's
  * the usual, the difference, and a bar for scale. The current hour and the
  * busiest are tagged; picking a row selects that hour on the chart too.
  */
+type SortKey = 'hour' | 'inside' | 'usual' | 'delta';
+
 function HourTable({
   bars,
   shownValues,
@@ -595,9 +636,43 @@ function HourTable({
   usualLabel: string;
 }) {
   const expanded = useCardExpanded();
+  // sorting: a column and a direction; hours in time order to start
+  const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'hour', dir: 'asc' });
   if (!expanded) return null;
   const scale = Math.max(1, ...shownValues, ...bars.map((b) => b.usual));
   const measured = (b: Bar) => b.kind === 'actual' || b.kind === 'live';
+  const deltaOf = (b: Bar) => (compare && measured(b) && b.usual > 0 ? Math.round(((b.value - b.usual) / b.usual) * 100) : null);
+  // the value each column sorts by; null (no number yet, e.g. hours ahead) always goes last
+  const valueOf = (i: number, key: SortKey): number | null => {
+    const b = bars[i];
+    if (key === 'hour') return i;
+    if (key === 'inside') return sameDay ? (measured(b) ? b.value : null) : b.usual;
+    if (key === 'usual') return b.usual;
+    return deltaOf(b);
+  };
+  const order = bars
+    .map((_, i) => i)
+    .sort((a, b) => {
+      const va = valueOf(a, sort.key);
+      const vb = valueOf(b, sort.key);
+      if (va == null || vb == null) return va == null && vb == null ? a - b : va == null ? 1 : -1;
+      return (sort.dir === 'asc' ? va - vb : vb - va) || a - b;
+    });
+  // a new column starts with the most useful order: numbers largest first, hours in time order
+  const sortBy = (key: SortKey) =>
+    setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'hour' ? 'asc' : 'desc' }));
+  const head = (key: SortKey, label: string, numeric = true) => {
+    const on = sort.key === key;
+    const Icon = !on ? ChevronsUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown;
+    return (
+      <th scope="col" className={numeric ? 'num' : undefined} aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+        <button type="button" className={`pt__sort ${on ? 'is-on' : ''}`} onClick={() => sortBy(key)}>
+          {label}
+          <Icon size={12} strokeWidth={2.5} aria-hidden />
+        </button>
+      </th>
+    );
+  };
   return (
     <div className="pt__table-wrap">
       <h4 className="pt__table-title">Hour by hour</h4>
@@ -605,17 +680,18 @@ function HourTable({
         <caption className="sr-only">Average people inside for each hour of the day{compare ? `, against a ${usualLabel.toLowerCase()}` : ''}. Pick a row to show that hour on the chart.</caption>
         <thead>
           <tr>
-            <th scope="col">Hour</th>
-            <th scope="col" className="num">{sameDay ? 'Inside' : usualLabel}</th>
-            {compare && <th scope="col" className="num">{usualLabel}</th>}
-            {compare && <th scope="col" className="num">vs usual</th>}
+            {head('hour', 'Hour', false)}
+            {head('inside', sameDay ? 'Inside' : usualLabel)}
+            {compare && head('usual', usualLabel)}
+            {compare && head('delta', 'vs usual')}
             <th scope="col" className="pt__table-barcol"><span className="sr-only">Scale</span></th>
           </tr>
         </thead>
         <tbody>
-          {bars.map((b, i) => {
+          {order.map((i) => {
+            const b = bars[i];
             const m = measured(b);
-            const delta = compare && m && b.usual > 0 ? Math.round(((b.value - b.usual) / b.usual) * 100) : null;
+            const delta = deltaOf(b);
             const tone = delta == null ? '' : delta > 15 ? 'busy' : delta < -15 ? 'quiet' : 'even';
             const v = shownValues[i];
             return (

@@ -31,6 +31,17 @@ interface FocusDialogProps {
 export function FocusDialog({ title, icon, subtitle, actions, tools, about, bodyClassName = '', bodyRef, onClose, children }: FocusDialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  // the header's height, as --focus-head-h, so content can stick right under it (table headings)
+  const [head, setHead] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!head || !ref.current) return;
+    const dialog = ref.current;
+    const set = () => dialog.style.setProperty('--focus-head-h', `${head.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(head);
+    return () => ro.disconnect();
+  }, [head]);
   // the morph does the entrance; without it, the dialog's own pop-in animation
   const [morph] = useState(canMorph);
   const onCloseRef = useRef(onClose);
@@ -62,7 +73,7 @@ export function FocusDialog({ title, icon, subtitle, actions, tools, about, body
       {/* the dim layer is part of the page, which cross-fades under the morphing card */}
       <div className={`focus__scrim ${morph ? 'focus--morph' : ''}`} onClick={onClose} aria-hidden />
       <div ref={ref} className={`focus ${morph ? 'focus--morph' : ''}`} style={{ viewTransitionName: MORPH_NAME }} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
-        <header className="focus__head">
+        <header ref={setHead} className="focus__head">
           {icon}
           <div className="focus__titles">
             <h2 id={titleId} className="focus__title">{title}</h2>

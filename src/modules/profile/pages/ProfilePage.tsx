@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { hasSession, SIGNIN_REASON_KEY, tokenKey, useAuth } from '@/modules/auth';
+import { hasSession, switchSource, useAuth } from '@/modules/auth';
 import { Card } from '@/shared/ui/Card';
 import { RadioIcon, UsersIcon } from '@/shared/icons/animated';
 import { Switch } from '@/shared/ui/Switch';
-import { API_BASE_URL, DATA_SOURCE, DEFAULT_DATA_SOURCE, switchDataSource, type DataSource } from '@/core/config';
-import { MOCK_PASSWORD, MOCK_USERS, mockApi } from '@/core/mock/mock-api';
+import { API_BASE_URL, DATA_SOURCE, DEFAULT_DATA_SOURCE, type DataSource } from '@/core/config';
+import { MOCK_USERS } from '@/core/mock/mock-api';
 import { capitalize } from '@/shared/lib/format';
 import { AlertSettings } from '@/modules/realtime';
 import { formatClockIn, useNow } from '@/shared/hooks/useNow';
@@ -45,12 +45,7 @@ export function ProfilePage() {
     setSwitching(true);
     setError(null);
     try {
-      if (next === 'mock' && !hasSession('mock') && demoAccount) {
-        const { token } = await mockApi.login(demoAccount.email, MOCK_PASSWORD);
-        localStorage.setItem(tokenKey('mock'), token);
-      }
-      if (!hasSession(next)) sessionStorage.setItem(SIGNIN_REASON_KEY, `Sign in to use the ${SOURCES[next].name.toLowerCase()}.`);
-      switchDataSource(next);
+      await switchSource(next, user?.email);
     } catch (e) {
       setSwitching(false);
       setError(e instanceof Error ? e.message : 'Could not switch the data source.');
