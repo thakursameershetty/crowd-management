@@ -64,18 +64,20 @@ export function DashboardPage() {
   const curr = { siteId, ...win.current };
   const prev = { siteId, ...win.previous };
 
-  const footfall = useAsync((s) => dashboardApi.footfall(curr, s), deps, win);
-  const footfallPrev = useAsync((s) => dashboardApi.footfall(prev, s), deps, win);
-  const dwell = useAsync((s) => dashboardApi.dwell(curr, s), deps, win);
-  const dwellPrev = useAsync((s) => dashboardApi.dwell(prev, s), deps, win);
-  const occupancy = useAsync((s) => dashboardApi.occupancy(curr, s), deps, win);
-  const occupancyCmp = useAsync((s) => dashboardApi.occupancy({ siteId, ...compareWin }, s), [...deps, compare], compareWin);
-  const demographics = useAsync((s) => dashboardApi.demographics(curr, s), deps, win);
+  // remembered per site and day: coming back shows the last figures at once, then refreshes them
+  const ck = (name: string) => `dashboard.${name}|${siteId}|${date}`;
+  const footfall = useAsync((s) => dashboardApi.footfall(curr, s), deps, win, ck('footfall'));
+  const footfallPrev = useAsync((s) => dashboardApi.footfall(prev, s), deps, win, ck('footfallPrev'));
+  const dwell = useAsync((s) => dashboardApi.dwell(curr, s), deps, win, ck('dwell'));
+  const dwellPrev = useAsync((s) => dashboardApi.dwell(prev, s), deps, win, ck('dwellPrev'));
+  const occupancy = useAsync((s) => dashboardApi.occupancy(curr, s), deps, win, ck('occupancy'));
+  const occupancyCmp = useAsync((s) => dashboardApi.occupancy({ siteId, ...compareWin }, s), [...deps, compare], compareWin, ck(`occupancy.${compare}`));
+  const demographics = useAsync((s) => dashboardApi.demographics(curr, s), deps, win, ck('demographics'));
   /* The day's visits (one call, ~0.3 s for a day). Two uses:
      - today: who is inside now, per zone (open visits), filling the zone split
        until every zone has reported over the live feed;
      - any day: entries per hour, for the footfall card's peak hour and rate. */
-  const insideNow = useAsync((s) => dashboardApi.entries({ ...curr, pageSize: 10_000, pageNumber: 1 }, s), deps, win);
+  const insideNow = useAsync((s) => dashboardApi.entries({ ...curr, pageSize: 10_000, pageNumber: 1 }, s), deps, win, ck('visits'));
   const entryStats = useMemo(() => {
     const recs = insideNow.data?.records;
     if (!recs?.length) return null;
@@ -204,7 +206,7 @@ export function DashboardPage() {
               footfallPrev.reload();
             }}
           >
-            <FootfallTrend siteId={siteId} tz={tz} date={date} isToday={win.isToday} current={win.current} refreshToken={win} stats={entryStats} />
+            <FootfallTrend siteId={siteId} tz={tz} date={date} isToday={win.isToday} current={win.current} refreshToken={win} stats={entryStats} hold={footfall.loading} />
           </MetricCard>
         </div>
 
@@ -250,6 +252,7 @@ export function DashboardPage() {
               isLive={win.isToday}
               refreshToken={win}
               avgMinutes={dw?.dwellRecords ? dw.avgDwellMinutes : null}
+              hold={dwell.loading}
             />
           </MetricCard>
         </div>

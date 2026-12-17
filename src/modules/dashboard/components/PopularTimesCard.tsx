@@ -109,6 +109,8 @@ export function PopularTimesCard({ site, date, isToday, buckets, loading, error,
         ),
       ),
     [site.siteId, site.timezone, dates.join()],
+    undefined,
+    `dashboard.usual|${site.siteId}|${dates.join()}`,
   );
   const usualByHour = useMemo(() => {
     const sums = new Map<string, number[]>();

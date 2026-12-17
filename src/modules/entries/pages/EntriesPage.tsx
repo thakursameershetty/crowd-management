@@ -174,6 +174,7 @@ export function EntriesPage() {
         : Promise.resolve({ siteId, ...win, pageSize, pageNumber: 1, totalRecords: 0, totalPages: 1, records: [] }),
     [siteId, win, page, pageSize],
     liveTick,
+    `log.page|${siteId}|${win.fromUtc}|${win.toUtc}|${page}|${pageSize}`,
   );
   /* The API has no search or filters: while searching or filtering, fetch the
      whole window once (a day is ~1k visits, ~0.3 s) and filter it here. */
@@ -196,10 +197,11 @@ export function EntriesPage() {
   const searched = useMemo(() => (all.data ? all.data.records.filter((r) => matchesAll(r.personName, terms)) : null), [all.data, terms]);
   const matched = useMemo(() => (all.data?.records ?? []).filter(keep), [all.data, keep]);
   const summaryKey = [siteId, win.fromUtc, win.toUtc];
-  const visitsPrev = useAsync((s) => entriesApi.footfall({ siteId, ...prevWin }, s), summaryKey, prevWin);
-  const dwell = useAsync((s) => entriesApi.dwell({ siteId, ...nowWin }, s), summaryKey, liveTick);
-  const dwellPrev = useAsync((s) => entriesApi.dwell({ siteId, ...prevWin }, s), summaryKey, prevWin);
-  const occupancy = useAsync((s) => entriesApi.occupancy({ siteId, ...nowWin }, s), summaryKey, liveTick);
+  const sk = (name: string) => `log.${name}|${siteId}|${win.fromUtc}|${win.toUtc}`;
+  const visitsPrev = useAsync((s) => entriesApi.footfall({ siteId, ...prevWin }, s), summaryKey, prevWin, sk('visitsPrev'));
+  const dwell = useAsync((s) => entriesApi.dwell({ siteId, ...nowWin }, s), summaryKey, liveTick, sk('dwell'));
+  const dwellPrev = useAsync((s) => entriesApi.dwell({ siteId, ...prevWin }, s), summaryKey, prevWin, sk('dwellPrev'));
+  const occupancy = useAsync((s) => entriesApi.occupancy({ siteId, ...nowWin }, s), summaryKey, liveTick, sk('occupancy'));
 
   /* ── live: quietly refresh page 1 of today as people come and go ── */
   const latestSiteAlert = alerts.find((a) => !a.siteId || a.siteId === siteId)?.id;

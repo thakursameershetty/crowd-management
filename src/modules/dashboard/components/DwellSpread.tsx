@@ -69,9 +69,11 @@ interface DwellSpreadProps {
   refreshToken: unknown;
   /** The card's headline average (from the dwell endpoint), marked on the curve. */
   avgMinutes: number | null;
+  /** Keep the skeleton while the card's headline is loading: a card fills in top-down. */
+  hold?: boolean;
 }
 
-export function DwellSpread({ siteId, current, isLive, refreshToken, avgMinutes }: DwellSpreadProps) {
+export function DwellSpread({ siteId, current, isLive, refreshToken, avgMinutes, hold = false }: DwellSpreadProps) {
   const H = useCardExpanded() ? 200 : BASE_H;
   const [hover, setHover] = useState<number | null>(null); // minutes under the pointer
   const [plotRef, { width }] = useElementSize<HTMLDivElement>();
@@ -91,6 +93,7 @@ export function DwellSpread({ siteId, current, isLive, refreshToken, avgMinutes 
     },
     [siteId, current.fromUtc, isLive],
     refreshToken,
+    `dashboard.dwellSample|${siteId}|${current.fromUtc}|${isLive}`,
   );
 
   if (sample.error) return <p className="mviz__note">Visit lengths unavailable · {sample.error}</p>;
@@ -100,8 +103,8 @@ export function DwellSpread({ siteId, current, isLive, refreshToken, avgMinutes 
     .filter((m): m is number => m != null)
     .sort((a, b) => a - b);
   const total = minutes.length;
-  const loading = sample.loading && !sample.data;
-  if (sample.data && !total) return <p className="mviz__note">No completed visits yet.</p>;
+  const loading = hold || (sample.loading && !sample.data);
+  if (!loading && sample.data && !total) return <p className="mviz__note">No completed visits yet.</p>;
 
   /* ── the numbers ── */
   const q = (p: number) => (total ? d3.quantileSorted(minutes, p)! : 0);

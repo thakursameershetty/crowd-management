@@ -22,7 +22,7 @@ interface SiteContextValue {
 const SiteContext = createContext<SiteContextValue | null>(null);
 
 export function SiteProvider({ children }: { children: ReactNode }) {
-  const { data, loading, error, reload } = useAsync((signal) => sitesApi.sites(signal), []);
+  const { data, loading, error, reload } = useAsync((signal) => sitesApi.sites(signal), [], undefined, 'sites');
   const sites = useMemo(() => data ?? [], [data]);
   const [siteId, setSiteIdState] = useState<string | null>(() => localStorage.getItem(SITE_KEY));
   // null = follow "today" in the selected site's timezone.

@@ -53,9 +53,11 @@ interface FootfallTrendProps {
   refreshToken: unknown;
   /** The selected day's entries per hour, for the footer. */
   stats: { peakHour: string; peakCount: number; perHour: number } | null;
+  /** Keep the skeleton while the card's headline is loading: a card fills in top-down. */
+  hold?: boolean;
 }
 
-export function FootfallTrend({ siteId, tz, date, isToday, current, refreshToken, stats }: FootfallTrendProps) {
+export function FootfallTrend({ siteId, tz, date, isToday, current, refreshToken, stats, hold = false }: FootfallTrendProps) {
   const H = useCardExpanded() ? 200 : BASE_H;
   const [hover, setHover] = useState<number | null>(null);
   const [plotRef, { width }] = useElementSize<HTMLDivElement>();
@@ -74,6 +76,7 @@ export function FootfallTrend({ siteId, tz, date, isToday, current, refreshToken
       ),
     [siteId, tz, date],
     refreshToken,
+    `dashboard.week|${siteId}|${date}`,
   );
 
   if (week.error) return <p className="mviz__note">Trend unavailable · {week.error}</p>;
@@ -103,7 +106,7 @@ export function FootfallTrend({ siteId, tz, date, isToday, current, refreshToken
   // dashed links wherever a no-data day sits next to another day, and into today
   const gaps = idx.slice(1).filter((i) => !has(i) || !has(i - 1) || partial(i));
 
-  const loading = week.loading && !week.data;
+  const loading = hold || (week.loading && !week.data);
   const shown = hover;
   const label = (i: number) => (dates[i] === date && isToday ? 'Today' : dayShort(dates[i]));
 
@@ -111,7 +114,7 @@ export function FootfallTrend({ siteId, tz, date, isToday, current, refreshToken
     <div className="mviz ft">
       <div className="mviz__head">
         <span>Last 7 days</span>
-        <span className="mviz__hint">{!week.data ? '' : avg != null ? `7d avg · ${formatNumber(avg)}` : 'no earlier days yet'}</span>
+        <span className="mviz__hint">{loading ? '' : avg != null ? `7d avg · ${formatNumber(avg)}` : 'no earlier days yet'}</span>
       </div>
 
       <div ref={plotRef} className="ft__plot" style={{ height: H }} onPointerLeave={mouseOnly(() => setHover(null))}>
