@@ -30,7 +30,7 @@ const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x
 /** A pressable filter chip. */
 function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" className={`chip ${pressed ? 'is-on' : ''}`} aria-pressed={pressed} onClick={onClick}>
+    <button type="button" className={`filter-chip ${pressed ? 'is-on' : ''}`} aria-pressed={pressed} onClick={onClick}>
       {children}
     </button>
   );
@@ -114,7 +114,7 @@ export function AlertsPage() {
       <div className="alerts-page__chips" role="group" aria-label="Filter alerts">
         {kindsPresent.map((k) => (
           <Chip key={k} pressed={kinds.includes(k)} onClick={() => setKinds((v) => toggle(v, k))}>
-            <span className={`chip__arrow ${isEntryAction(k) ? 'is-entry' : 'is-exit'}`} aria-hidden>
+            <span className={`filter-chip__arrow ${isEntryAction(k) ? 'is-entry' : 'is-exit'}`} aria-hidden>
               {isEntryAction(k) ? '↙' : '↗'}
             </span>
             {actionLabel(k)}
