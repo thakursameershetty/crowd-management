@@ -9,6 +9,7 @@ import { addDays } from '@/shared/lib/time';
 import { formatClockIn } from '@/shared/hooks/useNow';
 import { localDate } from '../hooks/usePersonVisits';
 import { SearchField } from '@/shared/ui/SearchField';
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 
 /* ══ Visitor log: search, filters, the filter tray ══════════════════
    The card header holds the search box and a Filters button; the button opens
@@ -92,7 +93,9 @@ interface LogSearchProps {
 }
 
 export const LogSearch = forwardRef<HTMLInputElement, LogSearchProps>(function LogSearch({ query, onQuery }, inputRef) {
-  return <SearchField ref={inputRef} value={query} onChange={onQuery} label="Search visitors by name" placeholder="Search visitors" shortcut="/" />;
+  // phones share the row with three buttons: a short placeholder that fits
+  const isPhone = useMediaQuery('(max-width: 640px)');
+  return <SearchField ref={inputRef} value={query} onChange={onQuery} label="Search visitors by name" placeholder={isPhone ? 'Search' : 'Search visitors'} shortcut="/" />;
 });
 
 /* ── the button that opens the tray ── */
@@ -113,7 +116,8 @@ export const FilterButton = forwardRef<HTMLButtonElement, { count: number; open:
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
         <path d="M4 6h16M7 12h10M10 18h4" />
       </svg>
-      Filters
+      {/* phones show the icon only; the label stays as the button's accessible name */}
+      <span className="log-btn__label">Filters</span>
       {count > 0 && <span className="log-filterbtn__count">{count}</span>}
     </button>
   );
@@ -406,7 +410,7 @@ export function ExportMenu({ onExport, busy, disabled, what }: ExportMenuProps) 
             <path d="M5 21h14" />
           </svg>
         )}
-        {busy ? 'Exporting…' : 'Export'}
+        <span className="log-btn__label">{busy ? 'Exporting…' : 'Export'}</span>
       </button>
       {open && (
         <div className="popover popover--end exportmenu__panel" role="menu" aria-label="Export as">

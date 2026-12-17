@@ -2114,11 +2114,22 @@ mark.hl { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1p
 /* stacked under the title (narrow cards): the search takes the spare width */
 .card__head[data-stacked] .entries__view-actions { width: 100%; flex-wrap: nowrap; }
 .card__head[data-stacked] .search-field { flex: 1; width: auto; min-width: 0; }
-/* phones: search gets a full row; Filters and the view switch below it, Export on the right */
+/* phones: one row. The search takes the spare width; Filters and Export become
+   38px icon buttons (labels kept for screen readers), the filter count a badge. */
 @media (max-width: 640px) {
-  .card__head[data-stacked] .entries__view-actions { flex-wrap: wrap; row-gap: 10px; }
-  .card__head[data-stacked] .entries__view-actions .search-field { flex: 1 1 100%; }
-  .entries__view-actions .exportmenu { margin-left: auto; }
+  .card__head[data-stacked] .entries__view-actions { flex-wrap: nowrap; gap: 6px; }
+  .card__head[data-stacked] .entries__view-actions .search-field { flex: 1 1 auto; min-width: 0; }
+  .entries__view-actions .search-field__input { padding-right: 8px; padding-left: 34px; font-size: 16px; }
+  .entries__view-actions .search-field__icon { left: 11px; }
+  .entries__view-actions .log-filterbtn { position: relative; width: 38px; padding: 0; justify-content: center; flex-shrink: 0; }
+  .entries__view-actions .log-btn__label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+  }
+  .entries__view-actions .log-filterbtn__count {
+    position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 10px;
+    border: 2px solid var(--surface);
+  }
+  .entries__view-actions .segmented { flex-shrink: 0; }
 }
 
 /* the applied filters as chips, Export on the right */
