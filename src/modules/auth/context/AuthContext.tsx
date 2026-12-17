@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { setAuthToken, setUnauthorizedHandler } from '@/core/api';
+import { holdRequests, setAuthToken, setUnauthorizedHandler } from '@/core/api';
 import { authApi } from '../services/auth-api';
 import type { AuthUser } from '@/contracts';
 import { DATA_SOURCE, type DataSource } from '@/core/config';
@@ -18,6 +18,12 @@ interface AuthContextValue {
   signOutReason: string | null;
   login: (email: string, password: string) => Promise<void>;
   logout: (reason?: string) => void;
+  /** When the session's token runs out (ms since epoch), if it says. */
+  expiresAt: number | null;
+  /** The session has run out; the page stays, waiting for `renew`. */
+  expired: boolean;
+  /** Signs the same account in again, in place, and continues the session. */
+  renew: (password: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -66,6 +72,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return r;
   });
   const user = useMemo(() => (token ? decode(token) : null), [token]);
+  const [expired, setExpired] = useState(false);
+
+  /* The server sets how long a session lasts (the token's exp, ~1h on the live
+     API) and offers no refresh, so the app can't extend it. Instead, when it
+     ends, the page stays: requests wait (see holdRequests) while the user signs
+     in again over it, then carry on with the new token. */
+  const expire = useCallback(() => {
+    holdRequests();
+    // a reload now should go to the login page, not reuse the dead token
+    localStorage.removeItem(STORAGE_KEY);
+    setExpired(true);
+  }, []);
 
   const logout = useCallback((reason?: string) => {
     // a sign-out ends every session (live and demo); an expired session only its own
@@ -73,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     else (['api', 'mock'] as const).forEach((src) => localStorage.removeItem(tokenKey(src)));
     setAuthToken(null);
     setToken(null);
+    setExpired(false);
     setSignOutReason(reason ?? null);
   }, []);
 
@@ -85,26 +104,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(newToken);
   }, []);
 
-  // Any 401 from the API signs the user out.
-  useEffect(() => {
-    setUnauthorizedHandler(() => logout('Your session has expired. Please sign in again.'));
-    return () => setUnauthorizedHandler(null);
-  }, [logout]);
+  const renew = useCallback(
+    async (password: string) => {
+      if (!user?.email) throw new Error('No account to sign in again.');
+      const { token: newToken } = await authApi.login(user.email, password);
+      if (!isValid(decode(newToken))) throw new Error('Received an invalid session token.');
+      localStorage.setItem(STORAGE_KEY, newToken);
+      setAuthToken(newToken); // releases the requests held while expired
+      setToken(newToken);
+      setExpired(false);
+    },
+    [user],
+  );
 
-  // Proactively sign out when the JWT expires (tokens last ~1h).
+  // A 401 from the API means the session has ended (even before exp).
+  useEffect(() => {
+    setUnauthorizedHandler(expire);
+    return () => setUnauthorizedHandler(null);
+  }, [expire]);
+
+  // When the token runs out, ask for a new sign-in over the current page.
   useEffect(() => {
     if (!user?.exp) return;
-    const ms = user.exp * 1000 - Date.now();
-    const id = window.setTimeout(
-      () => logout('Your session has expired. Please sign in again.'),
-      Math.max(ms, 0),
-    );
+    const id = window.setTimeout(expire, Math.max(user.exp * 1000 - Date.now(), 0));
     return () => window.clearTimeout(id);
-  }, [user, logout]);
+  }, [user, expire]);
 
+  const expiresAt = user?.exp ? user.exp * 1000 : null;
   const value = useMemo(
-    () => ({ token, user, signOutReason, login, logout }),
-    [token, user, signOutReason, login, logout],
+    () => ({ token, user, signOutReason, login, logout, expiresAt, expired, renew }),
+    [token, user, signOutReason, login, logout, expiresAt, expired, renew],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

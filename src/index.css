@@ -2754,6 +2754,48 @@ mark.hl { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1p
   background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 
+/* ══ Session guard (modules/auth/components/SessionGuard.tsx) ═════════ */
+.session__toast {
+  position: fixed; z-index: 75; left: 50%; bottom: 20px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px);
+  padding: 10px 10px 10px 12px; border-radius: 16px; background: var(--surface);
+  border: 1px solid var(--border); box-shadow: var(--shadow-pop); animation: toast-in 0.25s var(--ease);
+}
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+.session__toast-icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: #fff4e0; color: #a15c00; flex-shrink: 0; }
+.session__toast p { font-size: 13px; color: var(--text-2); }
+.session__toast strong { color: var(--text); }
+.session__later { width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; cursor: pointer; font-size: 18px; line-height: 1; color: var(--muted); }
+.session__later:hover { background: var(--surface-2); color: var(--text); }
+
+.session__scrim { position: fixed; inset: 0; z-index: 90; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(3px); animation: fade-in 0.2s ease; }
+.session__dialog {
+  position: fixed; z-index: 91; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(420px, calc(100vw - 32px)); padding: 26px 24px 22px; border-radius: 22px;
+  background: var(--surface); box-shadow: 0 24px 60px rgba(16, 24, 40, 0.25); animation: pop-in 0.2s var(--ease);
+}
+.session__icon { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; margin-bottom: 14px; background: var(--primary-50); color: var(--primary); }
+.session__dialog h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.session__dialog > p { margin-top: 6px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.session__form { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+.session__account { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); }
+.session__who { display: flex; flex-direction: column; min-width: 0; }
+.session__who strong { font-size: 13px; }
+.session__who small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session__show { width: auto; padding: 0 10px; font-size: 12px; font-weight: 600; }
+.session__actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+.session__actions .btn { min-width: 110px; }
+@media (max-width: 640px) {
+  .session__toast { left: 16px; right: 16px; width: auto; transform: none; bottom: calc(16px + env(safe-area-inset-bottom)); }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+  .session__toast p { flex: 1; }
+  /* phones: the sign-in rises from the bottom, like the other sheets */
+  .session__dialog { top: auto; bottom: 0; left: 0; transform: none; width: 100%; border-radius: 24px 24px 0 0; padding-bottom: calc(22px + env(safe-area-inset-bottom)); animation: sheet-up 0.26s var(--ease); }
+  .session__actions .btn { flex: 1; height: 46px; }
+  .session__dialog .input { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .session__toast, .session__dialog, .session__scrim { animation: none; } }
+
 /* phones: site and date share one row. The site takes the spare width (long
    names end in "…"); the date keeps its arrows and "Today" but drops the
    calendar icon and venue clock (the calendar shows the venue time). */

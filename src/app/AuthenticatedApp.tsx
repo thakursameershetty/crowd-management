@@ -1,5 +1,6 @@
 import { MotionConfig } from 'motion/react';
 import { Layout } from './layout/Layout';
+import { SessionGuard } from '@/modules/auth';
 import { SiteProvider } from '@/modules/sites';
 import { SocketProvider } from '@/modules/realtime';
 
@@ -15,6 +16,8 @@ export default function AuthenticatedApp() {
       <SiteProvider>
         <SocketProvider>
           <Layout />
+          {/* session countdown and in-place sign-in when it ends */}
+          <SessionGuard />
         </SocketProvider>
       </SiteProvider>
     </MotionConfig>

@@ -12,12 +12,44 @@ export class ApiError extends Error {
 let authToken: string | null = null;
 let onUnauthorized: (() => void) | null = null;
 
-/** Called by AuthProvider; keeps the token out of every call site. */
-export function setAuthToken(token: string | null) {
-  authToken = token;
+/* While an expired session is being renewed (the user signs in again over the
+   page they were on), requests wait here instead of failing, then go out with
+   the new token. Nothing on screen errors, and no filter or view is lost. */
+let renewal: { promise: Promise<void>; resolve: () => void } | null = null;
+
+/** Hold every request until a new token arrives (called when the session expires). */
+export function holdRequests() {
+  if (renewal) return;
+  let resolve!: () => void;
+  const promise = new Promise<void>((r) => (resolve = r));
+  renewal = { promise, resolve };
 }
 
-/** Registered by AuthProvider so any 401 signs the user out. */
+/** Waits for the renewal, or rejects if the caller aborts first (e.g. the page unmounts). */
+function untilRenewed(signal?: AbortSignal): Promise<void> {
+  const pending = renewal;
+  if (!pending) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const onAbort = () => reject(signal!.reason);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    void pending.promise.then(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    });
+  });
+}
+
+/** Called by AuthProvider; keeps the token out of every call site. A new token releases held requests. */
+export function setAuthToken(token: string | null) {
+  authToken = token;
+  if (token && renewal) {
+    renewal.resolve();
+    renewal = null;
+  }
+}
+
+/** Registered by AuthProvider: a 401 means the session has ended. */
 export function setUnauthorizedHandler(handler: (() => void) | null) {
   onUnauthorized = handler;
 }
@@ -31,6 +63,7 @@ interface RequestOptions {
 }
 
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  if (renewal && !opts.skipAuthHandling) await untilRenewed(opts.signal);
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (authToken) headers.Authorization = `Bearer ${authToken}`;
@@ -58,7 +91,16 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   const data = await res.json().catch(() => null);
 
   if (!res.ok) {
-    if (res.status === 401 && !opts.skipAuthHandling) onUnauthorized?.();
+    // the session has ended: 401, or 403 "Invalid or expired token" (what this API
+    // sends for an expired token; a 403 about anything else is a real error)
+    const sessionEnded = res.status === 401 || (res.status === 403 && /token/i.test(String(data?.message ?? data?.errorMessage ?? '')));
+    if (sessionEnded && !opts.skipAuthHandling) {
+      // the session ended: ask for a new sign-in, then send this request again
+      holdRequests();
+      onUnauthorized?.();
+      await untilRenewed(opts.signal);
+      return request<T>(path, opts);
+    }
     const message =
       (data && (data.errorMessage || data.message)) ||
       (res.status >= 502 && res.status <= 504
