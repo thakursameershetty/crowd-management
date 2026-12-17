@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { mouseOnly } from '@/shared/lib/pointer';
 
 interface InfoTipProps {
   /** Accessible name of the "?" button, e.g. "What are security zones?". */
@@ -81,19 +82,29 @@ export function InfoTip({ label, children, align = 'start', placement = 'bottom'
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    // a tap anywhere else closes it (on iOS a tapped button never takes focus, so blur can't)
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!hostRef.current?.contains(t) && !tipRef.current?.contains(t)) setOpen(false);
+    };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onDown);
+    };
   }, [open]);
 
   return (
-    <span ref={hostRef} className="infotip" onPointerEnter={() => setOpen(true)} onPointerLeave={() => setOpen(false)}>
+    <span ref={hostRef} className="infotip" onPointerEnter={mouseOnly(() => setOpen(true))} onPointerLeave={mouseOnly(() => setOpen(false))}>
       <button
         type="button"
         className="infotip__btn"
         aria-label={label}
         aria-describedby={id}
         aria-expanded={open}
-        onFocus={() => setOpen(true)}
+        // keyboard focus opens it; a tap also focuses, but its click does the toggling
+        onFocus={() => document.documentElement.dataset.input === 'keyboard' && setOpen(true)}
         onBlur={() => setOpen(false)}
         onClick={() => setOpen((o) => !o)}
       >

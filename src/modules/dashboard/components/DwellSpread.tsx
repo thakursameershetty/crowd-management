@@ -7,6 +7,7 @@ import { useAsync } from '@/shared/hooks/useAsync';
 import { useElementSize } from '@/shared/charts/useElementWidth';
 import { useSeen } from '@/shared/charts/useSeen';
 import { Skeleton, SkeletonShape, smoothPath } from '@/shared/ui/StateViews';
+import { mouseOnly } from '@/shared/lib/pointer';
 
 /* ══ How long visits last ═══════════════════════════════════════════
    The dwell endpoint gives only an average, which a few long stays can drag
@@ -164,7 +165,7 @@ export function DwellSpread({ siteId, current, isLive, refreshToken, avgMinutes 
               data-seen={seen || undefined}
               role="img"
               aria-label={`How long visits last, from ${formatNumber(total)} finished visits: median ${fm(median)}, half of visits between ${fm(p25)} and ${fm(p75)}${avgMinutes != null ? `, average ${fm(avgMinutes)}` : ''}.`}
-              onPointerLeave={() => setHover(null)}
+              onPointerLeave={mouseOnly(() => setHover(null))}
             >
               <defs>
                 <linearGradient id={`dw-fill-${uid}`} x1="0" x2="0" y1="0" y2="1">

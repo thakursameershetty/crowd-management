@@ -12,6 +12,7 @@ import { RollingNumber } from '@/shared/ui/RollingNumber';
 import { Select } from '@/shared/ui/Select';
 import { drawClockSkeleton, PopularClock } from './PopularClock';
 import { formatClockIn, useNow } from '@/shared/hooks/useNow';
+import { mouseOnly } from '@/shared/lib/pointer';
 
 /* ══ Popular times ═════════════════════════════════════════
    How busy each hour is, against what is USUAL for that weekday.
@@ -366,7 +367,7 @@ export function PopularTimesCard({ site, date, isToday, buckets, loading, error,
             aria-label={`${head.value != null ? `${formatNumber(Math.round(head.value))} ${head.unit}. ` : ''}${head.note}. Average people inside per hour, ${bars[from].hour} to ${bars[to].hour}. Use the arrow keys to read each hour.`}
             onKeyDown={onBarsKey}
             onBlur={() => setHover(null)}
-            onPointerLeave={() => setHover(null)}
+            onPointerLeave={mouseOnly(() => setHover(null))}
           >
             {shownBars.map((b, k) => {
               const i = from + k;

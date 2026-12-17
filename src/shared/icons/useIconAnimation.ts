@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { type PointerEvent, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { AnimatedIconHandle } from './animated';
+import { mouseOnly } from '@/shared/lib/pointer';
 
 /**
  * Plays an animated icon when its *container* is hovered or focused — a whole
@@ -67,15 +68,19 @@ export function useIconAnimation() {
 
   const start = useCallback(() => run('start'), [run]);
   const stop = useCallback(() => run('stop'), [run]);
+  // touch: a tap plays the animation through (a finger "leaves" as it lifts)
+  const leave = useCallback((e: PointerEvent) => {
+    if (e.pointerType === 'mouse') run('stop');
+  }, [run]);
   return useMemo(
     () => ({
       ref,
       start,
       stop,
       icon: { ref, className: 'aicon' },
-      trigger: { onPointerEnter: start, onPointerLeave: stop, onFocus: start, onBlur: stop },
+      trigger: { onPointerEnter: start, onPointerLeave: leave, onFocus: start, onBlur: stop },
     }),
-    [start, stop],
+    [start, stop, leave],
   );
 }
 
@@ -85,7 +90,7 @@ type Anim = ReturnType<typeof useIconAnimation>;
 export function triggerAll(...anims: Anim[]) {
   return {
     onPointerEnter: () => anims.forEach((a) => a.start()),
-    onPointerLeave: () => anims.forEach((a) => a.stop()),
+    onPointerLeave: mouseOnly(() => anims.forEach((a) => a.stop())),
     onFocus: () => anims.forEach((a) => a.start()),
     onBlur: () => anims.forEach((a) => a.stop()),
   };

@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useElementSize } from '@/shared/charts/useElementWidth';
+import { mouseOnly } from '@/shared/lib/pointer';
 
 /* ══ Popular times as a 24-hour clock ══════════════════════════════
    Each hour is a wedge around the dial (00:00 at the top, clockwise),
@@ -176,7 +177,7 @@ export function PopularClock({ hours, showUsual, nowAt, peakIndex, hover, onHove
           tabIndex={0}
           onKeyDown={onKey}
           onBlur={() => onHover(null)}
-          onPointerLeave={() => onHover(null)}
+          onPointerLeave={mouseOnly(() => onHover(null))}
         >
           {/* stripes for the usual still to come: solid = happened, striped = expected */}
           <defs>

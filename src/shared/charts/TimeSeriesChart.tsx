@@ -1,6 +1,7 @@
 import * as d3 from 'd3';
 import { useId, useMemo, useState, type PointerEvent } from 'react';
 import { useElementWidth } from './useElementWidth';
+import { mouseOnly } from '@/shared/lib/pointer';
 
 export interface Series {
   key: string;
@@ -102,7 +103,13 @@ export function TimeSeriesChart({
 
   const hoverRow = hover != null ? data[hover] : null;
   const hoverX = hover != null ? x(hover) : 0;
-  const tooltipOnLeft = hoverX > innerW * 0.65;
+  // the readout sits beside the point on whichever side has room; on a narrow
+  // chart (phones) where neither does, it is kept inside the chart's edges
+  const TIP_W = 180;
+  const plotW = innerW + MARGIN.left + MARGIN.right;
+  const px = MARGIN.left + hoverX;
+  const tipLeft =
+    px + 12 + TIP_W <= plotW ? px + 12 : px - 12 - TIP_W >= 0 ? px - 12 - TIP_W : Math.min(Math.max(px - TIP_W / 2, 0), plotW - TIP_W);
 
   return (
     <div className="ts-chart">
@@ -177,7 +184,9 @@ export function TimeSeriesChart({
                 height={innerH}
                 fill="transparent"
                 onPointerMove={onMove}
-                onPointerLeave={() => setHover(null)}
+                // touch: a tap picks a point (no pointermove without a drag), and it stays
+                onPointerDown={onMove}
+                onPointerLeave={mouseOnly(() => setHover(null))}
               />
             </g>
           </svg>
@@ -196,9 +205,9 @@ export function TimeSeriesChart({
           <div
             className="chart-tooltip"
             style={{
-              left: MARGIN.left + hoverX + (tooltipOnLeft ? -12 : 12),
+              left: tipLeft,
               top: MARGIN.top,
-              transform: tooltipOnLeft ? 'translateX(-100%)' : undefined,
+              width: TIP_W,
             }}
           >
             <strong>{hoverRow.label}</strong>

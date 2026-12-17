@@ -7,6 +7,7 @@ import { useAsync } from '@/shared/hooks/useAsync';
 import { useElementSize } from '@/shared/charts/useElementWidth';
 import { useSeen } from '@/shared/charts/useSeen';
 import { Skeleton, SkeletonShape, smoothPath } from '@/shared/ui/StateViews';
+import { mouseOnly } from '@/shared/lib/pointer';
 
 /* ══ Footfall: the last 7 days ════════════════════════════════════
    One footfall call per day: past days are whole days, the selected day is
@@ -111,7 +112,7 @@ export function FootfallTrend({ siteId, tz, date, isToday, current, refreshToken
         <span className="mviz__hint">{!week.data ? '' : avg != null ? `7d avg · ${formatNumber(avg)}` : 'no earlier days yet'}</span>
       </div>
 
-      <div ref={plotRef} className="ft__plot" style={{ height: H }} onPointerLeave={() => setHover(null)}>
+      <div ref={plotRef} className="ft__plot" style={{ height: H }} onPointerLeave={mouseOnly(() => setHover(null))}>
         {loading ? (
           <SkeletonShape height={H} draw={drawWeekSkeleton} />
         ) : (

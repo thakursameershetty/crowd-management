@@ -7,6 +7,7 @@ import { PlayOnMount } from '@/shared/icons/PlayOnMount';
 import { InfoTip } from '@/shared/ui/InfoTip';
 import { RollingNumber } from '@/shared/ui/RollingNumber';
 import { formatClockIn } from '@/shared/hooks/useNow';
+import { mouseOnly } from '@/shared/lib/pointer';
 
 const LEVEL_ORDER: SecurityLevel[] = ['high', 'medium', 'low'];
 /* Named for what they are — the venue's security zones — so the colours are
@@ -57,7 +58,7 @@ export function LiveHeroCard({ site, isToday, live, fallback, loading, flow }: L
   const shown = hotZone ? hotZone.count : total;
 
   return (
-    <section className="card hero" aria-label="Live occupancy" onPointerLeave={() => setHot(null)}>
+    <section className="card hero" aria-label="Live occupancy" onPointerLeave={mouseOnly(() => setHot(null))}>
       <div className="hero__glow" aria-hidden />
       <header className="hero__head">
         <span className="hero__label">
@@ -162,7 +163,7 @@ export function LiveHeroCard({ site, isToday, live, fallback, loading, flow }: L
           </InfoTip>
         </div>
         {zonesComplete && zoneTotal > 0 ? (
-          <div className="hero-zones" onPointerLeave={() => setHot(null)}>
+          <div className="hero-zones" onPointerLeave={mouseOnly(() => setHot(null))}>
             {zones.map((z) => (
               <button
                 key={z.level}

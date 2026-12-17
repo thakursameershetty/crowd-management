@@ -3,6 +3,7 @@ import { RefreshCWIcon, type AnimatedIcon } from '@/shared/icons/animated';
 import { useIconAnimation } from '@/shared/icons/useIconAnimation';
 import { InfoTip } from './InfoTip';
 import { EmptyState, ErrorState, SkeletonBlock, SkeletonChart } from './StateViews';
+import { mouseOnly } from '@/shared/lib/pointer';
 
 interface CardProps {
   title: string;
@@ -62,7 +63,7 @@ export function Card({ title, icon: Icon, info, subtitle, actions, onRefresh, re
   }, [actions, title]);
 
   return (
-    <section className={`card ${className}`} aria-label={title} onPointerEnter={cardIcon.start} onPointerLeave={cardIcon.stop}>
+    <section className={`card ${className}`} aria-label={title} onPointerEnter={cardIcon.start} onPointerLeave={mouseOnly(cardIcon.stop)}>
       <header ref={headRef} className="card__head" data-stacked={stacked || undefined}>
         {Icon && (
           <span className="card__icon">
