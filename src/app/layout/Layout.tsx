@@ -21,6 +21,7 @@ import { useIconAnimation } from '@/shared/icons/useIconAnimation';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { ErrorState } from '@/shared/ui/StateViews';
 import { DatePicker } from '@/shared/ui/DatePicker';
+import { DATA_SOURCE } from '@/core/config';
 
 const COLLAPSE_KEY = 'cms.sidebarCollapsed';
 
@@ -79,6 +80,24 @@ export function Layout() {
   // alerts are live, not per day: the site picker stays (for "this site only"), the date goes
   const isAlerts = useLocation().pathname === '/alerts';
   const { unread } = useRealtime();
+  // the header's "pocket" shadow shows once the page has scrolled under it
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      setScrolled(window.scrollY > 4);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
   // alerts can be turned off in Profile: then there is no Alerts page to link to
   const { enabled: alertsOn } = useAlertPrefs();
   const nav = alertsOn ? NAV : NAV.filter((n) => n.to !== '/alerts');
@@ -187,7 +206,7 @@ export function Layout() {
       {navOpen && <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden />}
 
       <div className="main">
-        <header className="topbar" ref={trackTopbarHeight}>
+        <header className="topbar" ref={trackTopbarHeight} data-scrolled={scrolled || undefined}>
           <AnimatedIconButton
             icon={MenuIcon}
             size={20}
@@ -196,7 +215,20 @@ export function Layout() {
             onClick={() => setNavOpen(true)}
           />
           <div className="topbar__titles">
-            <h1 className="topbar__title">{isPerson ? 'Visit history' : (TITLES[pathname] ?? 'Crowd Management')}</h1>
+            <div className="topbar__title-row">
+              <h1 className="topbar__title">{isPerson ? 'Visit history' : (TITLES[pathname] ?? 'Crowd Management')}</h1>
+              {/* simulated numbers must never pass for live ones: say so on every page */}
+              {DATA_SOURCE === 'mock' && (
+                <NavLink
+                  to="/profile"
+                  className="demo-chip"
+                  title="You're viewing simulated demo data, not the live venue feed. Switch to the live API in Profile."
+                  aria-label="Demo data is on: simulated, not live. Open Profile to switch to the live API."
+                >
+                  <span>Demo<span className="demo-chip__more"> data</span></span>
+                </NavLink>
+              )}
+            </div>
             {isAlerts ? (
               <p className="topbar__subtitle">Needs attention · live</p>
             ) : site && !isProfile && (
