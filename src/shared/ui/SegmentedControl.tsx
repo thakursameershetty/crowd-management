@@ -29,7 +29,7 @@ export function SegmentedControl<T extends string>({ value, options, onChange, l
       <span
         className="segmented__thumb"
         aria-hidden
-        style={{ width: `calc((100% - 8px) / ${options.length})`, transform: `translateX(${index * 100}%)` }}
+        style={{ width: `calc((100% - 4px) / ${options.length})`, transform: `translateX(${index * 100}%)` }}
       />
       {options.map((o, i) => (
         <button

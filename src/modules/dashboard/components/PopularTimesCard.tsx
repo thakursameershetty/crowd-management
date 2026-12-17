@@ -13,6 +13,7 @@ import { Select } from '@/shared/ui/Select';
 import { drawClockSkeleton, PopularClock } from './PopularClock';
 import { formatClockIn, useNow } from '@/shared/hooks/useNow';
 import { hapticTick } from '@/shared/lib/pointer';
+import { useCardExpanded } from '@/shared/ui/card-expanded';
 
 /* ══ Popular times ═════════════════════════════════════════
    How busy each hour is, against what is USUAL for that weekday.
@@ -380,6 +381,7 @@ export function PopularTimesCard({ site, date, isToday, buckets, loading, error,
       className="pt"
     >
       <CardState loading={loading || usual.loading} error={error ?? usual.error} onRetry={onRetry} minHeight={220} skeleton={<PopularTimesSkeleton view={view} />}>
+        <>
         {view === 'clock' ? (
           // dial and details: side by side when the card is wide, stacked when not
           <div className="pt__clockview">
@@ -480,6 +482,18 @@ export function PopularTimesCard({ site, date, isToday, buckets, loading, error,
         </div>
         </>
         )}
+        {/* expanded view only: every hour, listed */}
+        <HourTable
+          bars={bars}
+          shownValues={shownValues}
+          topIndex={topIndex}
+          selected={focusIndex}
+          onSelect={setHover}
+          compare={isSameDay && hasHistory}
+          sameDay={isSameDay}
+          usualLabel={`Usual ${WEEKDAY_NAMES[tab]}`}
+        />
+        </>
       </CardState>
     </Card>
   );
@@ -553,6 +567,96 @@ function HourPanel({ d, layout, onClear }: { d: HourDetail; layout: 'stack' | 's
         {d.note}
       </p>
     </section>
+  );
+}
+
+/**
+ * Every hour of the day as a table, in the expanded view only: people inside,
+ * the usual, the difference, and a bar for scale. The current hour and the
+ * busiest are tagged; picking a row selects that hour on the chart too.
+ */
+function HourTable({
+  bars,
+  shownValues,
+  topIndex,
+  selected,
+  onSelect,
+  compare,
+  sameDay,
+  usualLabel,
+}: {
+  bars: Bar[];
+  shownValues: number[];
+  topIndex: number | null;
+  selected: number | null;
+  onSelect: (i: number) => void;
+  compare: boolean;
+  sameDay: boolean;
+  usualLabel: string;
+}) {
+  const expanded = useCardExpanded();
+  if (!expanded) return null;
+  const scale = Math.max(1, ...shownValues, ...bars.map((b) => b.usual));
+  const measured = (b: Bar) => b.kind === 'actual' || b.kind === 'live';
+  return (
+    <div className="pt__table-wrap">
+      <h4 className="pt__table-title">Hour by hour</h4>
+      <table className="pt__table">
+        <caption className="sr-only">Average people inside for each hour of the day{compare ? `, against a ${usualLabel.toLowerCase()}` : ''}. Pick a row to show that hour on the chart.</caption>
+        <thead>
+          <tr>
+            <th scope="col">Hour</th>
+            <th scope="col" className="num">{sameDay ? 'Inside' : usualLabel}</th>
+            {compare && <th scope="col" className="num">{usualLabel}</th>}
+            {compare && <th scope="col" className="num">vs usual</th>}
+            <th scope="col" className="pt__table-barcol"><span className="sr-only">Scale</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {bars.map((b, i) => {
+            const m = measured(b);
+            const delta = compare && m && b.usual > 0 ? Math.round(((b.value - b.usual) / b.usual) * 100) : null;
+            const tone = delta == null ? '' : delta > 15 ? 'busy' : delta < -15 ? 'quiet' : 'even';
+            const v = shownValues[i];
+            return (
+              <tr
+                key={b.hour}
+                className={`pt__row pt__row--${b.kind} ${selected === i ? 'is-selected' : ''} ${topIndex === i ? 'is-top' : ''}`}
+                aria-selected={selected === i}
+                onClick={() => onSelect(i)}
+              >
+                <th scope="row">
+                  <button type="button" className="pt__row-hour" onClick={() => onSelect(i)}>
+                    {b.hour}–{HOURS[(i + 1) % 24]}
+                  </button>
+                  {b.kind === 'live' && <span className="pt__hour-tag pt__row-tag">Now</span>}
+                  {topIndex === i && <span className="pt__hour-top pt__row-tag">Peak</span>}
+                </th>
+                <td className="num">{sameDay ? (m ? formatNumber(Math.round(b.value)) : <span className="muted">—</span>) : formatNumber(Math.round(b.usual))}</td>
+                {compare && <td className="num muted">{formatNumber(Math.round(b.usual))}</td>}
+                {compare && (
+                  <td className="num">
+                    {delta == null ? (
+                      <span className="muted">{m ? '—' : 'ahead'}</span>
+                    ) : (
+                      <span className={`pt__delta pt__delta--${tone}`}>
+                        {delta > 0 ? '+' : delta < 0 ? '−' : ''}
+                        {Math.abs(delta)}%
+                      </span>
+                    )}
+                  </td>
+                )}
+                <td className="pt__table-barcol" aria-hidden>
+                  <span className="pt__row-track">
+                    <i className={m || !sameDay ? 'is-shown' : 'is-ahead'} style={{ width: `${Math.max(v > 0 ? 2 : 0, (v / scale) * 100)}%` }} />
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

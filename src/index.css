@@ -426,23 +426,25 @@ a, [role='button'], [role='radio'], [role='option'], [role='switch'] { -webkit-t
 .timepicker__foot { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* ---------- Segmented control ---------- */
+/* one switcher style across the app (the Popular times clock/bars switch is the
+   model): a rounded rectangle, a slim inset, a white thumb, the pick in blue */
 .segmented {
   position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr;
-  padding: 4px; border-radius: 999px; background: var(--surface-3); border: 1px solid var(--border);
+  padding: 2px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
 }
 .segmented__thumb {
-  position: absolute; top: 4px; bottom: 4px; left: 4px; border-radius: 999px; background: var(--surface);
-  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.12); transition: transform 0.25s var(--ease);
+  position: absolute; top: 2px; bottom: 2px; left: 2px; border-radius: 8px; background: var(--surface);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08); transition: transform 0.25s var(--ease);
 }
 .segmented__option {
   position: relative; z-index: 1; border: 0; background: none; cursor: pointer; white-space: nowrap;
-  height: 32px; padding: 0 16px; border-radius: 999px; font-weight: 500; color: var(--muted); transition: color 0.2s;
+  height: 32px; padding: 0 14px; border-radius: 8px; font-weight: 500; color: var(--muted); transition: color 0.2s;
 }
-.segmented__option.is-selected { color: var(--text); font-weight: 600; }
-.segmented--sm .segmented__option { height: 26px; padding: 0 12px; font-size: 12px; }
+.segmented__option.is-selected { color: var(--primary-600); font-weight: 600; }
+.segmented--sm .segmented__option { height: 26px; padding: 0 10px; font-size: 12px; }
 /* icon-only (List / Timeline): square buttons, as tall as the search and Filters beside them */
 .segmented--icons .segmented__option { display: grid; place-items: center; width: 36px; padding: 0; }
-.segmented--sm.segmented--icons .segmented__option { width: 34px; height: 28px; padding: 0; }
+.segmented--sm.segmented--icons .segmented__option { width: 34px; height: 32px; padding: 0; } /* 38px tall, like the search and Filters beside it */
 .segmented--icons .segmented__option svg { display: block; }
 
 /* ---------- Switch ---------- */
@@ -3039,3 +3041,37 @@ mark.hl { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1p
   font-size: 9px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; transition: bottom 0.6s var(--ease);
 }
 @media (prefers-reduced-motion: reduce) { .pt__peak-tag { transition: none; } }
+
+/* ── Popular times, expanded view: every hour as a table ── */
+.pt__table-wrap { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+.pt__table-title { margin: 0 0 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.pt__table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pt__table th, .pt__table td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.pt__table thead th { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.pt__table .num { text-align: right; }
+.pt__table tbody th { font-weight: 500; }
+.pt__row { cursor: pointer; transition: background 0.12s; }
+@media (hover: hover) { .pt__row:hover { background: var(--surface-2); } }
+.pt__row.is-selected { background: var(--primary-50); }
+.pt__row--live { font-weight: 600; }
+.pt__row.is-top { box-shadow: inset 3px 0 0 var(--peak); }
+.pt__row-hour { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.pt__row-tag { margin-left: 8px; font-size: 10px; padding: 1px 6px; }
+.pt__delta { font-weight: 600; }
+.pt__delta--busy { color: #b42318; }
+.pt__delta--quiet { color: #0e7a3e; }
+.pt__delta--even { color: var(--primary-600); }
+.pt__table-barcol { width: 32%; }
+.pt__row-track { display: block; height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.pt__row-track i { display: block; height: 100%; border-radius: 99px; }
+.pt__row-track i.is-shown { background: color-mix(in srgb, var(--primary) 55%, var(--surface)); }
+.pt__row--live .pt__row-track i { background: var(--primary); }
+.pt__row.is-top .pt__row-track i { background: var(--peak); }
+.pt__row-track i.is-ahead {
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--primary) 30%, transparent) 0 3px, color-mix(in srgb, var(--primary) 10%, transparent) 3px 6px);
+}
+/* phones: the scale bar gives way to the numbers */
+@media (max-width: 640px) {
+  .pt__table-barcol { display: none; }
+  .pt__table th, .pt__table td { padding: 7px 6px; }
+}
