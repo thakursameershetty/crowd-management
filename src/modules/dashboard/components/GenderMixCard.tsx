@@ -250,6 +250,7 @@ export function GenderMixCard({ buckets, loading, error, onRetry }: GenderMixCar
 
   return (
     <Card
+      expandable
       title="Gender mix"
       info={{
         label: 'What does Gender mix show?',

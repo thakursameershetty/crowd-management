@@ -13,6 +13,8 @@ interface MetricCardProps {
   change?: number | null;
   /** What the card shows, behind a "?" beside the title. */
   info?: { label: string; content: ReactNode };
+  /** Can open on its own, large and live (see Card). */
+  expandable?: boolean;
   /** The change is neither good nor bad (e.g. visit length): a grey pill. */
   neutral?: boolean;
   /** One line under the figure saying what the change is against, e.g. "vs 9,628 at this time yesterday". */
@@ -25,9 +27,9 @@ interface MetricCardProps {
 }
 
 /** Big number + change pill + what it is compared with, then a visual that explains it. */
-export function MetricCard({ title, subtitle, icon, info, value, change, neutral, compare, loading, error, onRetry, children }: MetricCardProps) {
+export function MetricCard({ title, subtitle, icon, info, value, change, neutral, compare, loading, error, onRetry, expandable, children }: MetricCardProps) {
   return (
-    <Card title={title} subtitle={subtitle} icon={icon} info={info} onRefresh={onRetry} refreshing={loading} className="metric">
+    <Card title={title} subtitle={subtitle} icon={icon} info={info} onRefresh={onRetry} refreshing={loading} className="metric" expandable={expandable}>
       {error ? (
         <ErrorState message={error} onRetry={onRetry} />
       ) : (

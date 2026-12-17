@@ -169,6 +169,7 @@ export function DashboardPage() {
 
         <div className="bento__metric">
           <MetricCard
+            expandable
             title="Footfall"
             subtitle={win.isToday ? 'Entries since midnight' : 'Total entries that day'}
             icon={UserPlusIcon}
@@ -209,6 +210,7 @@ export function DashboardPage() {
 
         <div className="bento__metric">
           <MetricCard
+            expandable
             title="Dwell time"
             subtitle="Average time per visit"
             icon={HourglassIcon}
@@ -254,6 +256,7 @@ export function DashboardPage() {
 
         <div className="bento__wide">
           <Card
+            expandable
             title="Occupancy over time"
             icon={ChartSplineIcon}
             info={{

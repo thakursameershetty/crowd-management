@@ -8,6 +8,7 @@ import { useElementSize } from '@/shared/charts/useElementWidth';
 import { useSeen } from '@/shared/charts/useSeen';
 import { Skeleton, SkeletonShape, smoothPath } from '@/shared/ui/StateViews';
 import { mouseOnly } from '@/shared/lib/pointer';
+import { useCardExpanded } from '@/shared/ui/card-expanded';
 
 /* ══ Footfall: the last 7 days ════════════════════════════════════
    One footfall call per day: past days are whole days, the selected day is
@@ -21,7 +22,7 @@ import { mouseOnly } from '@/shared/lib/pointer';
    read it in the footer, which otherwise shows the day's peak hour. */
 
 const DAYS = 7;
-const H = 96; // plot height, px
+const BASE_H = 96; // plot height, px (taller in the expanded view)
 const PAD = { top: 12, right: 14, bottom: 4, left: 14 };
 const dayShort = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
 const dayLong = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -55,6 +56,7 @@ interface FootfallTrendProps {
 }
 
 export function FootfallTrend({ siteId, tz, date, isToday, current, refreshToken, stats }: FootfallTrendProps) {
+  const H = useCardExpanded() ? 200 : BASE_H;
   const [hover, setHover] = useState<number | null>(null);
   const [plotRef, { width }] = useElementSize<HTMLDivElement>();
   const [seenRef, seen] = useSeen<SVGSVGElement>();

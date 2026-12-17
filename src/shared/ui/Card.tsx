@@ -1,9 +1,14 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { RefreshCWIcon, type AnimatedIcon } from '@/shared/icons/animated';
 import { useIconAnimation } from '@/shared/icons/useIconAnimation';
 import { InfoTip } from './InfoTip';
 import { EmptyState, ErrorState, SkeletonBlock, SkeletonChart } from './StateViews';
 import { mouseOnly } from '@/shared/lib/pointer';
+import { ExpandButton, FocusDialog } from './FocusDialog';
+import { useFocusMorph } from './useFocusMorph';
+import { useMovableContent } from './useMovableContent';
+import { CardExpandedContext } from './card-expanded';
+import { createPortal } from 'react-dom';
 
 interface CardProps {
   title: string;
@@ -18,13 +23,31 @@ interface CardProps {
   onRefresh?: () => void;
   refreshing?: boolean;
   className?: string;
+  /** Adds an expand button: the card opens on its own, large and live, with its explanation. */
+  expandable?: boolean;
+  /** Extra explanation for the expanded view, after the info text. */
+  about?: ReactNode;
   children: ReactNode;
 }
 
 /** Dashboard card: icon tile + title header, optional per-card refresh. */
-export function Card({ title, icon: Icon, info, subtitle, actions, onRefresh, refreshing, className = '', children }: CardProps) {
+export function Card({ title, icon: Icon, info, subtitle, actions, onRefresh, refreshing, className = '', expandable, about, children }: CardProps) {
   const cardIcon = useIconAnimation();
   const refreshIcon = useIconAnimation();
+  const sectionRef = useRef<HTMLElement>(null);
+  // expanded: the content moves into a focus dialog; the card keeps its place (and height) in the grid
+  const { open: expanded, expand, collapse, cardStyle } = useFocusMorph<{ height: number }>();
+  // the content is built once and moved into the dialog and back, never rebuilt:
+  // no refetching or reloading when the card opens or closes
+  const { host, place } = useMovableContent();
+  const content = createPortal(<CardExpandedContext.Provider value={!!expanded}>{children}</CardExpandedContext.Provider>, host);
+  // when the view closes, focus goes back to this card's expand button
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (expanded || !refocus.current) return;
+    refocus.current = false;
+    sectionRef.current?.querySelector<HTMLElement>('.card__expand')?.focus();
+  }, [expanded]);
 
   /* Refresh always keeps the top-right corner. When the other controls don't
      fit beside the title (narrow cards, phones), they move to a row of their
@@ -46,7 +69,9 @@ export function Card({ title, icon: Icon, info, subtitle, actions, onRefresh, re
     const measure = () => {
       const gap = parseFloat(getComputedStyle(head).columnGap) || 0;
       const icon = (head.querySelector('.card__icon') as HTMLElement | null)?.offsetWidth ?? 0;
-      const refresh = (head.querySelector('.card__refresh') as HTMLElement | null)?.offsetWidth ?? 0;
+      const refresh =
+        ((head.querySelector('.card__refresh') as HTMLElement | null)?.offsetWidth ?? 0) +
+        ((head.querySelector('.card__expand') as HTMLElement | null)?.offsetWidth ?? 0);
       // titles may wrap when tight: measure them on one line, as they'd like to be
       head.classList.add('is-measuring');
       const titles = natural(head.querySelector('.card__title-row'));
@@ -60,10 +85,75 @@ export function Card({ title, icon: Icon, info, subtitle, actions, onRefresh, re
     ro.observe(head);
     ro.observe(acts);
     return () => ro.disconnect();
-  }, [actions, title]);
+  }, [actions, title, expanded]);
 
-  return (
-    <section className={`card ${className}`} aria-label={title} onPointerEnter={cardIcon.start} onPointerLeave={mouseOnly(cardIcon.stop)}>
+  const refreshButton = onRefresh && (
+    <button
+      type="button"
+      className="icon-btn icon-btn--ghost card__refresh"
+      aria-label={`Refresh ${title}`}
+      title="Refresh"
+      onClick={() => {
+        refreshIcon.start();
+        onRefresh();
+      }}
+      disabled={refreshing}
+      {...refreshIcon.trigger}
+    >
+      <RefreshCWIcon ref={refreshIcon.ref} size={16} className={`aicon ${refreshing ? 'spin' : ''}`} />
+    </button>
+  );
+
+  // the open state: the card's placeholder and the dialog (the content moves in)
+  const open = expanded && (
+    <>
+        {/* holds the card's place in the grid while it is open on its own */}
+        <section ref={sectionRef} className={`card card--away ${className}`} aria-label={`${title} (open in full view)`} style={{ minHeight: expanded.height }}>
+          <header className="card__head">
+            {Icon && (
+              <span className="card__icon">
+                <Icon size={18} />
+              </span>
+            )}
+            <div className="card__titles">
+              <h3 className="card__title">{title}</h3>
+              {subtitle && <p className="card__subtitle">{subtitle}</p>}
+            </div>
+          </header>
+          <p className="card__away-note">Open in full view</p>
+        </section>
+        <FocusDialog
+          title={title}
+          subtitle={subtitle}
+          icon={
+            Icon && (
+              <span className="card__icon">
+                <Icon size={18} />
+              </span>
+            )
+          }
+          actions={actions}
+          tools={refreshButton}
+          about={
+            (info || about) && (
+              <>
+                {info?.content}
+                {about}
+              </>
+            )
+          }
+          bodyClassName={className}
+          bodyRef={place}
+          onClose={() => {
+            refocus.current = true;
+            collapse();
+          }}
+        />
+    </>
+  );
+
+  const card = (
+    <section ref={sectionRef} className={`card ${className}`} style={cardStyle} aria-label={title} onPointerEnter={cardIcon.start} onPointerLeave={mouseOnly(cardIcon.stop)}>
       <header ref={headRef} className="card__head" data-stacked={stacked || undefined}>
         {Icon && (
           <span className="card__icon">
@@ -82,25 +172,19 @@ export function Card({ title, icon: Icon, info, subtitle, actions, onRefresh, re
             {actions}
           </div>
         )}
-        {onRefresh && (
-            <button
-              type="button"
-              className="icon-btn icon-btn--ghost card__refresh"
-              aria-label={`Refresh ${title}`}
-              title="Refresh"
-              onClick={() => {
-                refreshIcon.start();
-                onRefresh();
-              }}
-              disabled={refreshing}
-              {...refreshIcon.trigger}
-            >
-              <RefreshCWIcon ref={refreshIcon.ref} size={16} className={`aicon ${refreshing ? 'spin' : ''}`} />
-            </button>
-          )}
+        {expandable && <ExpandButton title={title} onClick={() => expand({ height: sectionRef.current?.offsetHeight ?? 0 }, sectionRef.current)} />}
+        {refreshButton}
       </header>
-      {children}
+      <div ref={place} className="card__slot" />
     </section>
+  );
+
+  // the content keeps one place in the tree whichever is showing, so it is never rebuilt
+  return (
+    <>
+      {open || card}
+      {content}
+    </>
   );
 }
 

@@ -8,6 +8,7 @@ import { useElementSize } from '@/shared/charts/useElementWidth';
 import { useSeen } from '@/shared/charts/useSeen';
 import { Skeleton, SkeletonShape, smoothPath } from '@/shared/ui/StateViews';
 import { mouseOnly } from '@/shared/lib/pointer';
+import { useCardExpanded } from '@/shared/ui/card-expanded';
 
 /* ══ How long visits last ═══════════════════════════════════════════
    The dwell endpoint gives only an average, which a few long stays can drag
@@ -46,7 +47,7 @@ function drawSpreadSkeleton(w: number, h: number) {
 const SAMPLE = 500;
 const SETTLED_MS = 3 * 3_600_000;
 const MIN_SETTLED = 20;
-const H = 96; // plot height, px
+const BASE_H = 96; // plot height, px (taller in the expanded view)
 const PAD = { left: 6, right: 6, top: 14 };
 /* where the axis can end, in minutes: the first one past the 95th percentile */
 const CAPS = [20, 30, 45, 60, 90, 120, 180, 240, 360];
@@ -71,6 +72,7 @@ interface DwellSpreadProps {
 }
 
 export function DwellSpread({ siteId, current, isLive, refreshToken, avgMinutes }: DwellSpreadProps) {
+  const H = useCardExpanded() ? 200 : BASE_H;
   const [hover, setHover] = useState<number | null>(null); // minutes under the pointer
   const [plotRef, { width }] = useElementSize<HTMLDivElement>();
   const [seenRef, seen] = useSeen<SVGSVGElement>();

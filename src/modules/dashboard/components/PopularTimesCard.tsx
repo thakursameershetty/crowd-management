@@ -264,6 +264,7 @@ export function PopularTimesCard({ site, date, isToday, buckets, loading, error,
 
   return (
     <Card
+      expandable
       title="Popular times"
       info={{
         label: 'What does Popular times show?',

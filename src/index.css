@@ -590,7 +590,7 @@ a, [role='button'], [role='radio'], [role='option'], [role='switch'] { -webkit-t
   animation: glow 9s ease-in-out infinite; pointer-events: none;
 }
 @keyframes glow { 50% { transform: scale(1.1) translate(-10px, 10px); opacity: 0.75; } }
-.hero > *:not(.hero__glow) { position: relative; }
+.hero > *:not(.hero__glow), .hero .movable > * { position: relative; }
 .hero__head { display: flex; align-items: center; justify-content: space-between; }
 .hero__label { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .hero__status {
@@ -2846,7 +2846,7 @@ mark.hl { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1p
 /* ══ Notification settings (modules/realtime/components/AlertSettings.tsx) ══ */
 .profile__card--wide { grid-column: 1 / -1; }
 .pref { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px dashed var(--border); }
-.profile__card--wide .card__head + .pref { border-top: 0; padding-top: 0; }
+.profile__card--wide .movable > .pref:first-child { border-top: 0; padding-top: 0; }
 .pref__text { min-width: 0; }
 .pref__title { font-size: 14px; font-weight: 600; }
 .pref__about { margin-top: 2px; font-size: 12px; color: var(--muted); }
@@ -2889,3 +2889,90 @@ mark.hl { background: #fff1b8; color: inherit; border-radius: 3px; padding: 0 1p
   .site-card:active, .alerts__elsewhere:active { transform: scale(0.985); }
   .nav-link:active, .user__link:active, .exportmenu__item:active, .select__option:active, .alerts__more button:active, .calendar__day:active:not(:disabled) { background: var(--surface-2); }
 }
+
+/* ══ Expanded card (shared/ui/FocusDialog.tsx) ═══════════════════════
+   A card on its own: the page dims, the card's live content shows large
+   with its controls, and an "About this card" section explains it. */
+.card__expand { width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0; margin-left: auto; }
+.card__actions + .card__expand { margin-left: 0; }
+.card__expand + .card__refresh { margin-left: -6px; }
+.hero__head-end { display: inline-flex; align-items: center; gap: 4px; }
+/* the card's place in the grid while it is open */
+.card--away { opacity: 0.55; }
+.card__away-note {
+  flex: 1; display: grid; place-items: center; margin-top: 8px; border-radius: 14px;
+  border: 1px dashed var(--border-strong); color: var(--muted); font-size: 13px;
+}
+.focus__scrim { position: fixed; inset: 0; z-index: 85; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px); animation: fade-in 0.2s ease; }
+.focus {
+  position: fixed; z-index: 86; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(1040px, calc(100vw - 64px)); max-height: calc(100vh - 64px); max-height: calc(100dvh - 64px);
+  display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; outline: none;
+  background: var(--surface); border-radius: 24px; box-shadow: 0 30px 80px rgba(16, 24, 40, 0.3);
+  animation: focus-in 0.22s var(--ease);
+}
+@keyframes focus-in { from { opacity: 0; transform: translate(-50%, -48%) scale(0.98); } }
+.focus__head {
+  position: sticky; top: 0; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px;
+  padding: 16px 18px 16px 20px; background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.focus__titles { flex: 1 1 200px; min-width: 0; }
+.focus__title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; }
+.focus__subtitle { margin-top: 2px; font-size: 13px; color: var(--muted); }
+.focus__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.focus__close, .focus__head .card__refresh { width: 38px; height: 38px; border-radius: 12px; margin-left: 0; }
+.focus__body { padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 18px; }
+.focus__body .occ-fill { min-height: 460px; }
+.focus__body .gmix__plot { min-height: 400px; }
+/* the live occupancy content, without its card around it */
+.hero--expanded { position: relative; background: none; border: 0; box-shadow: none; overflow: visible; }
+/* it is the dialog body itself: keep the body's padding (not the card's) */
+.focus__body.hero--expanded { padding: 22px 24px 24px; }
+.focus__about { padding: 18px 24px 24px; background: var(--surface-2); border-top: 1px solid var(--border); font-size: 13px; line-height: 1.6; color: var(--text-2); }
+.focus__about h3 { margin-bottom: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.focus__about strong { color: var(--text); }
+@media (max-width: 640px) {
+  /* phones: full screen, controls on their own row under the title */
+  .focus {
+    inset: 0; transform: none; width: 100%; height: 100%; height: 100dvh; max-height: none; border-radius: 0;
+    animation: sheet-up 0.26s var(--ease); padding-bottom: env(safe-area-inset-bottom);
+  }
+  .focus__head { padding: 12px 14px 12px 16px; }
+  .focus__actions { order: 5; flex-basis: 100%; }
+  .focus__body, .focus__body.hero--expanded { padding: 16px; }
+  .focus__body .occ-fill { min-height: 400px; }
+  .focus__body .gmix__plot { min-height: 300px; }
+  .focus__about { padding: 16px 16px 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .focus, .focus__scrim { animation: none; } }
+
+/* ══ Morph: a card grows into its expanded view (shared/ui/useFocusMorph.ts) ══
+   One box animates from the card's place to the dialog's; the card's content
+   fades out and the dialog's fades in, each at its natural size, pinned to the
+   top-left and clipped by the growing box, so nothing stretches. */
+::view-transition-group(focus-card) { animation-duration: 0.44s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+/* a solid card the whole way (the content cross-fade would otherwise be see-through) */
+::view-transition-image-pair(focus-card) {
+  overflow: clip; border-radius: 22px; background: #fff;
+  box-shadow: 0 30px 80px rgba(16, 24, 40, 0.22), 0 0 0 1px rgba(16, 24, 40, 0.06);
+}
+::view-transition-old(focus-card), ::view-transition-new(focus-card) {
+  width: 100%; height: 100%; object-fit: none; object-position: left top;
+}
+::view-transition-old(focus-card) { animation: morph-out 0.14s ease-out both; }
+::view-transition-new(focus-card) { animation: morph-in 0.28s 0.12s ease-out both; }
+@keyframes morph-out { to { opacity: 0; } }
+@keyframes morph-in { from { opacity: 0; } }
+/* the page underneath cross-fades, which fades the dim layer in and out; the
+   card's group is drawn above it */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.36s; }
+/* with the morph, the dialog skips its own pop-in */
+.focus.focus--morph, .focus__scrim.focus--morph { animation: none; }
+@media (max-width: 640px) {
+  /* phones: the view fills the screen, so its corners square off as it grows */
+  ::view-transition-image-pair(focus-card) { border-radius: 16px; }
+}
+
+/* moved content (shared/ui/useMovableContent.ts) and the card's place for it lay
+   out as if they weren't there, so the card's flex layout is unchanged */
+.movable, .card__slot { display: contents; }
